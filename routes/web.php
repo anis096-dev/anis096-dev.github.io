@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\PortfolioController;
+use App\Http\Controllers\VerifyEmailController;
+use App\Livewire\Admin\Dashboard;
+use App\Livewire\Admin\ExperienceManager;
+use App\Livewire\Admin\MessagesInbox;
+use App\Livewire\Admin\ProfileSettings;
+use App\Livewire\Admin\ProjectsManager;
+use App\Livewire\Admin\SkillsManager;
+use App\Livewire\LoginForm;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', [PortfolioController::class, 'index'])->name('home');
+Route::get('/projects/{project:slug}', [PortfolioController::class, 'project'])->name('projects.show');
+
+Route::livewire('/login', LoginForm::class)->name('login');
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+
+Route::get('/email/verify', [VerifyEmailController::class, 'notice'])
+    ->middleware('auth')
+    ->name('verification.notice');
+Route::get('/email/verify/{id}/{hash}', [VerifyEmailController::class, 'verify'])
+    ->middleware(['auth', 'signed'])
+    ->name('verification.verify');
+Route::post('/email/verification-notification', [VerifyEmailController::class, 'resend'])
+    ->middleware(['auth', 'throttle:6,1'])
+    ->name('verification.send');
+
+Route::middleware(['auth', 'verified'])
+    ->prefix('admin')
+    ->as('admin.')
+    ->group(function (): void {
+        Route::livewire('/', Dashboard::class)->name('dashboard');
+        Route::livewire('/projects', ProjectsManager::class)->name('projects');
+        Route::livewire('/skills', SkillsManager::class)->name('skills');
+        Route::livewire('/experience', ExperienceManager::class)->name('experience');
+        Route::livewire('/profile', ProfileSettings::class)->name('profile');
+        Route::livewire('/messages', MessagesInbox::class)->name('messages');
+    });

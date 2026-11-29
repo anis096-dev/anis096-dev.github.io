@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://anis096-dev.github.io/sitemap.xml

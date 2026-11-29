@@ -1,0 +1,16 @@
+<?php
+
+namespace Tests;
+
+use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+
+abstract class TestCase extends BaseTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Feature tests render Blade layouts; no compiled Vite manifest is needed.
+        $this->withoutVite();
+    }
+}

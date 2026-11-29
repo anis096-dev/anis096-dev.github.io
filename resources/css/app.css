@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+    --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --color-brand-50: #effdf8;
+    --color-brand-100: #d7f9ed;
+    --color-brand-200: #b0f1dc;
+    --color-brand-300: #7ce4c4;
+    --color-brand-400: #46cea6;
+    --color-brand-500: #20b38c;
+    --color-brand-600: #129072;
+    --color-brand-700: #0f735d;
+    --color-brand-800: #105b4c;
+    --color-brand-900: #0e4c40;
+}
+
+[x-cloak] {
+    display: none !important;
+}
+
+:focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+}
+
+.case-study h2 {
+    margin-top: 1.75rem;
+    margin-bottom: 0.6rem;
+    font-size: 1.05rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    color: var(--color-zinc-900);
+}
+
+.dark .case-study h2 {
+    color: var(--color-zinc-50);
+}
+
+.case-study p {
+    color: var(--color-zinc-600);
+    line-height: 1.75;
+    font-size: 0.95rem;
+}
+
+.dark .case-study p {
+    color: var(--color-zinc-300);
+}
+
+.case-study ul {
+    margin-top: 0.5rem;
+    margin-bottom: 1rem;
+    padding-left: 1.15rem;
+    list-style: disc;
+    color: var(--color-zinc-600);
+    font-size: 0.95rem;
+    line-height: 1.75;
+}
+
+.dark .case-study ul {
+    color: var(--color-zinc-300);
+}
+
+.case-study li + li {
+    margin-top: 0.25rem;
+}
+
+.case-study strong {
+    font-weight: 600;
+    color: var(--color-zinc-800);
+}
+
+.dark .case-study strong {
+    color: var(--color-zinc-100);
+}
