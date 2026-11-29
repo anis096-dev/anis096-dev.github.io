@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0c0c0f"/>
+      <stop offset="1" stop-color="#17332f"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#14b8a6"/>
+      <stop offset="1" stop-color="#34d399"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="1010" cy="100" r="230" fill="#14b8a6" opacity="0.10"/>
+  <circle cx="1120" cy="560" r="180" fill="#10b981" opacity="0.08"/>
+  <text x="90" y="205" font-family="Inter, Arial, sans-serif" font-size="28" letter-spacing="6" fill="#5eead4">LARAVEL FULL STACK DEVELOPER</text>
+  <text x="90" y="320" font-family="Inter, Arial, sans-serif" font-size="86" font-weight="700" fill="#fafafa">Anis Awadi</text>
+  <rect x="90" y="365" width="180" height="6" rx="3" fill="url(#accent)"/>
+  <text x="90" y="440" font-family="Inter, Arial, sans-serif" font-size="36" fill="#d4d4d8">Health IT · TALL Stack · Secure SaaS</text>
+  <text x="90" y="500" font-family="Inter, Arial, sans-serif" font-size="26" fill="#a1a1aa">Jendouba, Tunisia · github.com/anis096-dev</text>
+</svg>
