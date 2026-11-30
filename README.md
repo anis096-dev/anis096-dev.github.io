@@ -35,14 +35,6 @@ npm run build
 php artisan serve
 ```
 
-The seeded administrator is:
-
-| Email | Password |
-| --- | --- |
-| `anis.aw0096@gmail.com` | `password` |
-
-Sign in at `/login`, then manage content at `/admin`.
-
 ### MySQL
 
 Set the following in `.env` before running migrations:
