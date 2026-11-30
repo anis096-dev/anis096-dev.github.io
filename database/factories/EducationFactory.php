@@ -19,16 +19,16 @@ class EducationFactory extends Factory
     public function definition(): array
     {
         $start = fake()->numberBetween(2015, 2021);
+        $end = $start + fake()->numberBetween(1, 3);
         $type = fake()->randomElement(EducationType::cases());
 
         return [
             'profile_id' => Profile::factory(),
             'degree' => $type === EducationType::Degree ? fake()->randomElement(['Master\'s Degree', 'Bachelor\'s Degree']) : fake()->word(),
             'institution' => fake()->company(),
-            'start_year' => $start,
-            'end_year' => $start + fake()->numberBetween(1, 3),
-            'coursework' => fake()->sentence(),
+            'period_label' => "{$start} – {$end}",
             'type' => $type,
+            'details' => fake()->sentence(),
             'sort_order' => fake()->numberBetween(1, 10),
         ];
     }

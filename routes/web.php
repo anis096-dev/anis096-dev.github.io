@@ -6,6 +6,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PortfolioController;
 use App\Http\Controllers\VerifyEmailController;
 use App\Livewire\Admin\Dashboard;
+use App\Livewire\Admin\EducationManager;
 use App\Livewire\Admin\ExperienceManager;
 use App\Livewire\Admin\MessagesInbox;
 use App\Livewire\Admin\ProfileSettings;
@@ -38,6 +39,7 @@ Route::middleware(['auth', 'verified'])
         Route::livewire('/projects', ProjectsManager::class)->name('projects');
         Route::livewire('/skills', SkillsManager::class)->name('skills');
         Route::livewire('/experience', ExperienceManager::class)->name('experience');
+        Route::livewire('/educations', EducationManager::class)->name('educations');
         Route::livewire('/profile', ProfileSettings::class)->name('profile');
         Route::livewire('/messages', MessagesInbox::class)->name('messages');
     });

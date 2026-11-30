@@ -183,9 +183,9 @@
                         <span class="inline-flex rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-700 ring-1 ring-inset ring-teal-600/20 dark:bg-teal-500/10 dark:text-teal-300">{{ $education->type->label() }}</span>
                         <h3 class="mt-4 text-base font-semibold leading-snug text-zinc-900 dark:text-zinc-100">{{ $education->degree }}</h3>
                         <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-300">{{ $education->institution }}</p>
-                        <p class="mt-1 text-xs font-medium text-zinc-400">{{ $education->yearRange() }}</p>
-                        @if ($education->coursework)
-                            <p class="mt-4 border-t border-zinc-200 pt-4 text-sm leading-6 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">{{ $education->coursework }}</p>
+                        <p class="mt-1 text-xs font-medium text-zinc-400">{{ $education->period_label }}</p>
+                        @if ($education->details)
+                            <p class="mt-4 border-t border-zinc-200 pt-4 text-sm leading-6 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">{{ $education->details }}</p>
                         @endif
                     </article>
                 @endforeach

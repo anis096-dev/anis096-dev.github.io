@@ -9,6 +9,7 @@ $adminRoutes = [
     'admin.projects',
     'admin.skills',
     'admin.experience',
+    'admin.educations',
     'admin.profile',
     'admin.messages',
 ];

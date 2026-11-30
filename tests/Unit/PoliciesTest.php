@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use App\Models\ContactMessage;
+use App\Models\Education;
 use App\Models\Experience;
 use App\Models\Profile;
 use App\Models\Project;
 use App\Models\Skill;
 use App\Models\User;
 use App\Policies\ContactMessagePolicy;
+use App\Policies\EducationPolicy;
 use App\Policies\ExperiencePolicy;
 use App\Policies\ProfilePolicy;
 use App\Policies\ProjectPolicy;
@@ -19,6 +21,7 @@ $policies = [
     [ProjectPolicy::class, Project::class],
     [SkillPolicy::class, Skill::class],
     [ExperiencePolicy::class, Experience::class],
+    [EducationPolicy::class, Education::class],
     [ProfilePolicy::class, Profile::class],
     [ContactMessagePolicy::class, ContactMessage::class],
 ];
@@ -60,6 +63,14 @@ it('uses laravel gate discovery for the project policy', function () {
 
     expect($admin->can('viewAny', Project::class))->toBeTrue()
         ->and($outsider->can('viewAny', Project::class))->toBeFalse();
+});
+
+it('uses laravel gate discovery for the education policy', function () {
+    $admin = User::factory()->create(['is_admin' => true, 'email_verified_at' => now()]);
+    $outsider = User::factory()->create(['is_admin' => false, 'email_verified_at' => now()]);
+
+    expect($admin->can('viewAny', Education::class))->toBeTrue()
+        ->and($outsider->can('viewAny', Education::class))->toBeFalse();
 });
 
 it('confirms the user model supports authorization checks', function () {

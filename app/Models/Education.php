@@ -16,10 +16,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'profile_id',
     'degree',
     'institution',
-    'start_year',
-    'end_year',
-    'coursework',
+    'period_label',
     'type',
+    'details',
     'sort_order',
 ])]
 class Education extends Model
@@ -36,8 +35,6 @@ class Education extends Model
     {
         return [
             'type' => EducationType::class,
-            'start_year' => 'integer',
-            'end_year' => 'integer',
             'sort_order' => 'integer',
         ];
     }
@@ -55,7 +52,7 @@ class Education extends Model
      */
     public function scopeOrdered(Builder $query): Builder
     {
-        return $query->orderByDesc('end_year')->orderBy('sort_order');
+        return $query->orderBy('sort_order')->orderBy('id');
     }
 
     /**
@@ -66,8 +63,13 @@ class Education extends Model
         return $query->where('type', $type->value);
     }
 
+    public function periodLabel(): string
+    {
+        return $this->period_label;
+    }
+
     public function yearRange(): string
     {
-        return $this->end_year ? "{$this->start_year} – {$this->end_year}" : (string) $this->start_year;
+        return $this->periodLabel();
     }
 }

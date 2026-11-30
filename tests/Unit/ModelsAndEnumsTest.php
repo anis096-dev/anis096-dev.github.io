@@ -56,12 +56,12 @@ it('formats experience and education periods', function () {
         'is_current' => false,
     ]);
     $education = Education::factory()->make([
-        'start_year' => 2019,
-        'end_year' => 2021,
+        'period_label' => '2019 – 2021',
     ]);
 
     expect($current->periodLabel())->toBe('Jan 2022 – Present')
         ->and($past->periodLabel())->toBe('Dec 2019 – May 2020')
+        ->and($education->periodLabel())->toBe('2019 – 2021')
         ->and($education->yearRange())->toBe('2019 – 2021')
         ->and($education->getTable())->toBe('educations');
 });

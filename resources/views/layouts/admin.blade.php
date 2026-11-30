@@ -33,6 +33,7 @@
                         ['route' => 'admin.projects', 'label' => 'Projects & Case Studies', 'icon' => '◈'],
                         ['route' => 'admin.skills', 'label' => 'Skills', 'icon' => '◇'],
                         ['route' => 'admin.experience', 'label' => 'Experience', 'icon' => '▤'],
+                        ['route' => 'admin.educations', 'label' => 'Education', 'icon' => '▧'],
                         ['route' => 'admin.profile', 'label' => 'Profile Settings', 'icon' => '⚙'],
                         ['route' => 'admin.messages', 'label' => 'Messages', 'icon' => '✉'],
                     ];
@@ -77,7 +78,10 @@
                             <summary class="cursor-pointer rounded-lg border border-zinc-300 px-3 py-2 text-xs font-medium dark:border-zinc-700">Menu</summary>
                             <div class="absolute right-0 z-50 mt-2 w-52 rounded-xl border border-zinc-200 bg-white p-2 text-sm shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
                                 @foreach ($links as $link)
-                                    <a class="block rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800" href="{{ route($link['route']) }}">{{ $link['label'] }}</a>
+                                    <a @class([
+                                        'block rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800',
+                                        'bg-teal-50 font-semibold text-teal-800 dark:bg-teal-500/10 dark:text-teal-200' => request()->routeIs($link['route']),
+                                    ]) href="{{ route($link['route']) }}">{{ $link['label'] }}</a>
                                 @endforeach
                                 <form method="POST" action="{{ route('logout') }}">
                                     @csrf

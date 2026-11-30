@@ -15,14 +15,13 @@ return new class extends Migration
             $table->foreignId('profile_id')->nullable()->constrained()->cascadeOnDelete();
             $table->string('degree');
             $table->string('institution');
-            $table->unsignedSmallInteger('start_year');
-            $table->unsignedSmallInteger('end_year')->nullable();
-            $table->text('coursework')->nullable();
+            $table->string('period_label');
             $table->string('type', 24)->default('degree');
+            $table->text('details')->nullable();
             $table->unsignedInteger('sort_order')->default(0);
             $table->timestamps();
 
-            $table->index(['type', 'end_year']);
+            $table->index(['type', 'sort_order']);
         });
     }
 
