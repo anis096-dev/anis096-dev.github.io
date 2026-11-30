@@ -7,10 +7,11 @@ namespace App\Livewire\Admin;
 use App\Enums\ProjectCategory;
 use App\Models\Profile;
 use App\Models\Project;
+use App\Support\ProjectImageStorage;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -45,6 +46,11 @@ class ProjectsManager extends Component
 
     public ?TemporaryUploadedFile $thumbnail = null;
 
+    /**
+     * @var array<int, TemporaryUploadedFile>
+     */
+    public array $gallery = [];
+
     public bool $isFeatured = false;
 
     public int $sortOrder = 0;
@@ -67,6 +73,8 @@ class ProjectsManager extends Component
         $project = Project::findOrFail($id);
         $this->authorize('update', $project);
 
+        $this->discardUploads();
+
         $this->editingId = $project->id;
         $this->title = $project->title;
         $this->slug = $project->slug;
@@ -78,7 +86,6 @@ class ProjectsManager extends Component
         $this->liveDemoUrl = $project->live_demo_url ?? '';
         $this->isFeatured = $project->is_featured;
         $this->sortOrder = $project->sort_order;
-        $this->thumbnail = null;
         $this->showForm = true;
     }
 
@@ -87,28 +94,34 @@ class ProjectsManager extends Component
         $project = $this->editingId ? Project::findOrFail($this->editingId) : new Project;
         $this->authorize($this->editingId ? 'update' : 'create', $project);
 
-        $validated = $this->validate([
-            'title' => ['required', 'string', 'max:255'],
-            'slug' => ['nullable', 'string', 'max:255', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('projects', 'slug')->ignore($this->editingId)],
-            'category' => ['required', Rule::in(array_map(fn (ProjectCategory $category): string => $category->value, ProjectCategory::cases()))],
-            'shortSummary' => ['required', 'string', 'max:500'],
-            'caseStudyMarkdown' => ['required', 'string', 'min:20'],
-            'techStackInput' => ['required', 'string'],
-            'githubUrl' => ['nullable', 'url', 'max:255'],
-            'liveDemoUrl' => ['nullable', 'url', 'max:255'],
-            'thumbnail' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:2048'],
-            'sortOrder' => ['required', 'integer', 'min:0'],
-        ]);
+        $validated = $this->validate($this->validationRules());
 
-        $slug = $this->slug !== '' ? $this->slug : Str::slug($this->title);
-        $thumbnailPath = $project->thumbnail_path;
+        $slug = ($validated['slug'] ?? '') !== '' ? $validated['slug'] : Str::slug($validated['title']);
 
-        if ($this->thumbnail instanceof TemporaryUploadedFile) {
-            if ($thumbnailPath) {
-                Storage::disk('public')->delete($thumbnailPath);
+        if ($slug === '') {
+            throw ValidationException::withMessages([
+                'slug' => 'A valid slug could not be generated from the title.',
+            ]);
+        }
+
+        $originalSlug = $project->slug ?? '';
+        $thumbnailPath = ProjectImageStorage::relocatePath($project->thumbnail_path, $originalSlug, $slug);
+        $galleryPaths = array_values(array_filter(array_map(
+            fn (mixed $path): ?string => is_string($path)
+                ? ProjectImageStorage::relocatePath($path, $originalSlug, $slug)
+                : null,
+            $project->gallery_images ?? [],
+        ), fn (?string $path): bool => $path !== null));
+
+        if ($this->thumbnail instanceof UploadedFile) {
+            ProjectImageStorage::delete($thumbnailPath);
+            $thumbnailPath = ProjectImageStorage::store($this->thumbnail, $slug, 'cover');
+        }
+
+        foreach ($this->gallery as $upload) {
+            if ($upload instanceof UploadedFile) {
+                $galleryPaths[] = ProjectImageStorage::store($upload, $slug, 'slide');
             }
-
-            $thumbnailPath = $this->thumbnail->store('projects', 'public');
         }
 
         $project->fill([
@@ -123,6 +136,7 @@ class ProjectsManager extends Component
             'github_url' => $validated['githubUrl'] ?: null,
             'live_demo_url' => $validated['liveDemoUrl'] ?: null,
             'thumbnail_path' => $thumbnailPath,
+            'gallery_images' => $galleryPaths,
             'is_featured' => $this->isFeatured,
             'sort_order' => $validated['sortOrder'],
         ])->save();
@@ -131,14 +145,78 @@ class ProjectsManager extends Component
         $this->dispatch('project-saved');
     }
 
+    /**
+     * Discard a pending cover upload or delete the persisted cover image.
+     */
+    public function removeThumbnail(): void
+    {
+        if ($this->thumbnail instanceof UploadedFile) {
+            if ($this->thumbnail instanceof TemporaryUploadedFile) {
+                $this->thumbnail->delete();
+            }
+
+            $this->thumbnail = null;
+        }
+
+        if (! $this->editingId) {
+            return;
+        }
+
+        $project = Project::findOrFail($this->editingId);
+        $this->authorize('update', $project);
+
+        ProjectImageStorage::delete($project->thumbnail_path);
+        $project->update(['thumbnail_path' => null]);
+    }
+
+    /**
+     * Remove one persisted gallery screenshot, including its file on disk.
+     */
+    public function removeGalleryImage(int $index): void
+    {
+        if (! $this->editingId) {
+            return;
+        }
+
+        $project = Project::findOrFail($this->editingId);
+        $this->authorize('update', $project);
+
+        $images = $project->gallery_images ?? [];
+
+        if (! array_key_exists($index, $images) || ! is_string($images[$index])) {
+            return;
+        }
+
+        ProjectImageStorage::delete($images[$index]);
+        unset($images[$index]);
+
+        $project->update(['gallery_images' => array_values($images)]);
+    }
+
+    /**
+     * Remove a screenshot that was selected but not saved yet.
+     */
+    public function removeGalleryUpload(int $index): void
+    {
+        if (! isset($this->gallery[$index])) {
+            return;
+        }
+
+        $this->gallery[$index]->delete();
+        unset($this->gallery[$index]);
+        $this->gallery = array_values($this->gallery);
+    }
+
     public function delete(int $id): void
     {
         $project = Project::findOrFail($id);
         $this->authorize('delete', $project);
 
-        if ($project->thumbnail_path) {
-            Storage::disk('public')->delete($project->thumbnail_path);
-        }
+        ProjectImageStorage::deleteProjectImages(
+            $project->thumbnail_path,
+            $project->gallery_images ?? [],
+            $project->slug,
+        );
 
         $project->delete();
 
@@ -176,6 +254,35 @@ class ProjectsManager extends Component
     }
 
     /**
+     * @return array<string, array<int, mixed>>
+     */
+    private function validationRules(): array
+    {
+        $imageRules = [
+            'image',
+            'mimes:jpg,jpeg,png,webp',
+            'mimetypes:image/jpeg,image/png,image/webp',
+            'max:'.ProjectImageStorage::MAX_FILE_SIZE_KB,
+            'dimensions:min_width=320,min_height=180,max_width=8000,max_height=8000',
+        ];
+
+        return [
+            'title' => ['required', 'string', 'max:255'],
+            'slug' => ['nullable', 'string', 'max:255', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('projects', 'slug')->ignore($this->editingId)],
+            'category' => ['required', Rule::in(array_map(fn (ProjectCategory $category): string => $category->value, ProjectCategory::cases()))],
+            'shortSummary' => ['required', 'string', 'max:500'],
+            'caseStudyMarkdown' => ['required', 'string', 'min:20'],
+            'techStackInput' => ['required', 'string'],
+            'githubUrl' => ['nullable', 'url', 'max:255'],
+            'liveDemoUrl' => ['nullable', 'url', 'max:255'],
+            'thumbnail' => array_merge(['nullable'], $imageRules),
+            'gallery' => ['nullable', 'array', 'max:30'],
+            'gallery.*' => $imageRules,
+            'sortOrder' => ['required', 'integer', 'min:0'],
+        ];
+    }
+
+    /**
      * @return array<int, string>
      */
     private function techStackArray(): array
@@ -192,11 +299,27 @@ class ProjectsManager extends Component
             'title', 'slug', 'shortSummary', 'caseStudyMarkdown', 'techStackInput',
             'githubUrl', 'liveDemoUrl', 'isFeatured', 'sortOrder',
         ]);
+        $this->discardUploads();
         $this->category = ProjectCategory::cases()[0]->value;
         $this->editingId = null;
-        $this->thumbnail = null;
         $this->showForm = false;
         $this->resetValidation();
+    }
+
+    private function discardUploads(): void
+    {
+        if ($this->thumbnail instanceof TemporaryUploadedFile) {
+            $this->thumbnail->delete();
+        }
+
+        foreach ($this->gallery as $upload) {
+            if ($upload instanceof TemporaryUploadedFile) {
+                $upload->delete();
+            }
+        }
+
+        $this->thumbnail = null;
+        $this->gallery = [];
     }
 
     public function render(): View
@@ -204,6 +327,7 @@ class ProjectsManager extends Component
         return view('livewire.admin.projects-manager', [
             'projects' => Project::query()->ordered()->get(),
             'categories' => array_map(fn (ProjectCategory $category): string => $category->value, ProjectCategory::cases()),
+            'editingProject' => $this->editingId ? Project::find($this->editingId) : null,
         ]);
     }
 }

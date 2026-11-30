@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\ProjectCategory;
+use App\Support\ProjectImageStorage;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 #[Fillable([
@@ -26,6 +27,7 @@ use Illuminate\Support\Str;
     'github_url',
     'live_demo_url',
     'thumbnail_path',
+    'gallery_images',
     'is_featured',
     'sort_order',
 ])]
@@ -42,6 +44,7 @@ class Project extends Model
         return [
             'category' => ProjectCategory::class,
             'tech_stack' => 'array',
+            'gallery_images' => 'array',
             'is_featured' => 'boolean',
             'sort_order' => 'integer',
         ];
@@ -107,7 +110,43 @@ class Project extends Model
 
     public function thumbnailUrl(): ?string
     {
-        return $this->thumbnail_path ? Storage::disk('public')->url($this->thumbnail_path) : null;
+        return ProjectImageStorage::url($this->thumbnail_path);
+    }
+
+    /**
+     * Clean root-relative URLs for every gallery screenshot.
+     *
+     * @return array<int, string>
+     */
+    public function galleryUrls(): array
+    {
+        return $this->gallery_image_urls;
+    }
+
+    public function galleryImageCount(): int
+    {
+        return count($this->galleryUrls());
+    }
+
+    /**
+     * @return Attribute<array<int, string>, never>
+     */
+    public function galleryImageUrls(): Attribute
+    {
+        return Attribute::get(function (): array {
+            $paths = $this->gallery_images;
+
+            if (! is_array($paths)) {
+                return [];
+            }
+
+            $urls = array_map(
+                fn (mixed $path): ?string => is_string($path) ? ProjectImageStorage::url($path) : null,
+                $paths,
+            );
+
+            return array_values(array_filter($urls, fn (?string $url): bool => $url !== null));
+        });
     }
 
     public function renderedCaseStudy(): string

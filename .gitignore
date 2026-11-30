@@ -17,6 +17,10 @@
 /public/build
 /public/hot
 /public/storage
+# Project imagery is committed so GitHub Pages exports include it.
+!/public/images/
+!/public/images/projects/
+!/public/images/projects/**
 /storage/*.key
 /storage/pail
 /vendor

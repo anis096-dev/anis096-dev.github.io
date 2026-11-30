@@ -6,6 +6,9 @@
 @section('og:title', $project->title)
 @section('og:description', $project->short_summary)
 @section('og:url', route('projects.show', $project))
+@if ($project->thumbnailUrl())
+    @section('og:image', url($project->thumbnailUrl()))
+@endif
 @section('canonical', route('projects.show', $project))
 
 @section('content')
@@ -44,8 +47,12 @@
                 </div>
 
                 @if ($project->thumbnailUrl())
-                    <img src="{{ $project->thumbnailUrl() }}" alt="{{ $project->title }} screenshot" class="mt-10 w-full rounded-2xl border border-zinc-200 object-cover shadow-sm dark:border-zinc-800">
+                    <div class="mt-10 aspect-video overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 shadow-sm dark:border-zinc-800 dark:bg-zinc-800">
+                        <img src="{{ $project->thumbnailUrl() }}" alt="{{ $project->title }} cover image" class="h-full w-full object-cover">
+                    </div>
                 @endif
+
+                @include('portfolio.partials.gallery-lightbox', ['project' => $project])
             </div>
         </header>
 

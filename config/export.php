@@ -18,6 +18,8 @@ return [
 
     'include_files' => [
         'public' => '',
+        // Explicitly copy every committed project cover and gallery screenshot.
+        'public/images' => 'images',
     ],
 
     'exclude_file_patterns' => [

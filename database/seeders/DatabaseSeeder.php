@@ -15,6 +15,8 @@ use App\Models\Profile;
 use App\Models\Project;
 use App\Models\Skill;
 use App\Models\User;
+use App\Support\ProjectImageStorage;
+use App\Support\ProjectMockups;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -214,12 +216,52 @@ MD,
         ];
 
         foreach ($projects as $project) {
-            Project::create(array_merge($project, [
+            $record = Project::create(array_merge($project, [
                 'profile_id' => $profile->id,
                 'user_id' => $userId,
                 'category' => $project['category']->value,
             ]));
+
+            $this->attachProjectVisuals($record);
         }
+    }
+
+    /**
+     * Give every seeded project a cover and a two-slide gallery. Custom images
+     * uploaded through the CMS always win; generated mockups are only created
+     * when the project directory has no custom imagery at all.
+     */
+    private function attachProjectVisuals(Project $project): void
+    {
+        if ($project->thumbnail_path || $project->gallery_images) {
+            return;
+        }
+
+        $files = ProjectImageStorage::filesIn($project->slug);
+        $customFiles = array_values(array_filter(
+            $files,
+            fn (string $path): bool => ! ProjectMockups::isGeneratedPath($path),
+        ));
+
+        if ($customFiles !== []) {
+            $project->update([
+                'thumbnail_path' => array_shift($customFiles),
+                'gallery_images' => array_values($customFiles),
+            ]);
+
+            return;
+        }
+
+        $generatedFiles = ProjectMockups::ensureGenerated($project->slug);
+
+        if ($generatedFiles === []) {
+            return;
+        }
+
+        $project->update([
+            'thumbnail_path' => array_shift($generatedFiles),
+            'gallery_images' => array_values($generatedFiles),
+        ]);
     }
 
     private function seedEducation(Profile $profile): void

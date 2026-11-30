@@ -34,6 +34,7 @@ class ProjectFactory extends Factory
             'github_url' => 'https://github.com/anis096-dev/'.Str::slug($title),
             'live_demo_url' => null,
             'thumbnail_path' => null,
+            'gallery_images' => null,
             'is_featured' => fake()->boolean(40),
             'sort_order' => fake()->numberBetween(1, 30),
         ];

@@ -44,5 +44,6 @@ it('configures the static export for the dist directory', function () {
     expect(config('export.crawl'))->toBeFalse()
         ->and(config('export.paths'))->toContain('')
         ->and(config('export.include_files'))->toHaveKey('public')
+        ->and(config('export.include_files'))->toHaveKey('public/images')
         ->and(config('export.disk'))->toBeNull();
 });

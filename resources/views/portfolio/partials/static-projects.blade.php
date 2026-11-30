@@ -68,7 +68,9 @@
             @foreach ($projects as $project)
                 <article x-show="visibleIds.includes(@js($project->id))"
                          class="group flex flex-col rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-teal-700/60">
-                    <div class="flex items-center justify-between gap-3">
+                    @include('portfolio.partials.project-cover', ['project' => $project])
+
+                    <div class="mt-5 flex items-center justify-between gap-3">
                         <span @class([
                             'rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset',
                             $project->category->badgeClass(),
