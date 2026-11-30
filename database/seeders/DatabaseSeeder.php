@@ -15,6 +15,7 @@ use App\Models\Profile;
 use App\Models\Project;
 use App\Models\Skill;
 use App\Models\User;
+use App\Support\DemoAdmin;
 use App\Support\ProjectImageStorage;
 use App\Support\ProjectMockups;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -31,6 +32,16 @@ class DatabaseSeeder extends Seeder
             'name' => 'Anis Awadi',
             'email' => 'anis.aw0096@gmail.com',
             'password' => Hash::make('password'),
+            'is_admin' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        // Recruiter sandbox account. It uses the same verified admin rights on
+        // localhost, while static hosting only ever sees the client-side demo.
+        User::factory()->create([
+            'name' => 'Recruiter Demo',
+            'email' => DemoAdmin::EMAIL,
+            'password' => Hash::make(DemoAdmin::PASSWORD),
             'is_admin' => true,
             'email_verified_at' => now(),
         ]);

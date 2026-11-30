@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Support\DemoAdmin;
+use App\Support\StaticExport;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -36,11 +38,34 @@ class LoginForm extends Component
 
         session()->regenerate();
 
+        if (DemoAdmin::isDemoEmail($this->email)) {
+            // The sandbox reads this on its first render to start the 10-minute
+            // timer from the moment the recruiter actually signs in.
+            session()->flash('demo_login', true);
+        }
+
         return redirect()->intended(route('admin.dashboard'));
+    }
+
+    public function fillDemo(): ?RedirectResponse
+    {
+        $this->resetErrorBag();
+        $this->email = DemoAdmin::EMAIL;
+        $this->password = DemoAdmin::PASSWORD;
+
+        return $this->authenticate();
     }
 
     public function render(): View
     {
-        return view('livewire.login-form');
+        return view('livewire.login-form', [
+            'isStaticExport' => StaticExport::active(),
+            'demoConfig' => [
+                'email' => DemoAdmin::EMAIL,
+                'password' => DemoAdmin::PASSWORD,
+                'adminUrl' => route('admin.dashboard'),
+                'isStatic' => false,
+            ],
+        ]);
     }
 }

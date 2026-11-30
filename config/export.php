@@ -5,8 +5,9 @@ declare(strict_types=1);
 return [
     /*
      * With no disk configured the exporter writes to base_path('dist').
-     * Crawling is disabled: AppServiceProvider supplies '/' plus every current
-     * project slug, so /login, /admin/* and /livewire/update are never exported.
+     * Crawling is disabled: AppServiceProvider only adds the current project
+     * slugs. /login and /admin are rendered as backend-free Alpine pages by
+     * DemoSandboxMiddleware, so no Livewire or PHP endpoints are exported.
      */
     'crawl' => false,
 
@@ -14,6 +15,8 @@ return [
 
     'paths' => [
         '', // home page: /
+        'login', // static recruiter login (dist/login/index.html)
+        'admin', // client-side admin sandbox (dist/admin/index.html)
     ],
 
     'include_files' => [

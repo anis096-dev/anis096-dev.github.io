@@ -7,7 +7,9 @@
     <meta name="robots" content="noindex, nofollow">
     <title>@yield('title', 'Admin Login') — Anis Awadi</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @livewireStyles
+    @unless (\App\Support\StaticExport::active())
+        @livewireStyles
+    @endunless
 </head>
 <body class="min-h-screen bg-zinc-100 font-sans text-zinc-800 antialiased dark:bg-zinc-950 dark:text-zinc-200">
     <div class="flex min-h-screen items-center justify-center px-5 py-12">
@@ -17,11 +19,14 @@
                 Back to portfolio
             </a>
 
-            {{ $slot }}
+            {{ $slot ?? '' }}
+            @yield('content')
 
             <p class="mt-6 text-center text-xs text-zinc-500">Protected area · Authorised administrators only</p>
         </div>
     </div>
-    @livewireScripts
+    @unless (\App\Support\StaticExport::active())
+        @livewireScripts
+    @endunless
 </body>
 </html>

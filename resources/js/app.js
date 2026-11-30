@@ -1,4 +1,5 @@
 import './bootstrap';
+import './demo-admin';
 import Alpine from 'alpinejs';
 
 // Livewire ships its own Alpine instance on CMS-backed pages. Static exports

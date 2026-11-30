@@ -55,6 +55,8 @@
                 </nav>
 
                 <div class="flex items-center gap-2">
+                    <a href="{{ route('login') }}" class="hidden rounded-lg border border-teal-600 px-3.5 py-2 text-sm font-semibold text-teal-700 transition hover:bg-teal-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-teal-500 dark:text-teal-300 dark:hover:bg-teal-500/10 sm:inline-block">Admin Demo</a>
+
                     <button type="button"
                             @click="dark = !dark"
                             :aria-label="dark ? 'Switch to light mode' : 'Switch to dark mode'"
@@ -78,6 +80,7 @@
                             <a class="block rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800" href="{{ route('home') }}#experience">Experience</a>
                             <a class="block rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800" href="{{ route('home') }}#skills">Skills</a>
                             <a class="block rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800" href="{{ route('home') }}#contact">Contact</a>
+                            <a class="block rounded-lg px-3 py-2 font-semibold text-teal-700 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-500/10" href="{{ route('login') }}">Admin Demo</a>
                             @unless ($isStaticExport ?? false)
                                 @auth
                                     <a class="block rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800" href="{{ route('admin.dashboard') }}">Dashboard</a>
@@ -110,6 +113,7 @@
                         <a class="rounded transition hover:text-teal-700 dark:hover:text-teal-300" href="{{ $linkedinUrl }}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
                     @endif
                     <a class="rounded transition hover:text-teal-700 dark:hover:text-teal-300" href="mailto:{{ $profile->email ?? 'anis.aw0096@gmail.com' }}">Email ↗</a>
+                    <a class="rounded transition hover:text-teal-700 dark:hover:text-teal-300" href="{{ route('login') }}">Admin Demo ↗</a>
                     <span class="text-zinc-400 dark:text-zinc-500">© {{ now()->year }}</span>
                 </div>
             </div>

@@ -43,6 +43,8 @@ it('exports project detail pages without any livewire island', function () {
 it('configures the static export for the dist directory', function () {
     expect(config('export.crawl'))->toBeFalse()
         ->and(config('export.paths'))->toContain('')
+        ->and(config('export.paths'))->toContain('login')
+        ->and(config('export.paths'))->toContain('admin')
         ->and(config('export.include_files'))->toHaveKey('public')
         ->and(config('export.include_files'))->toHaveKey('public/images')
         ->and(config('export.disk'))->toBeNull();
