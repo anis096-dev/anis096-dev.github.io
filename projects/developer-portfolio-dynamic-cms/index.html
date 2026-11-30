@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="csrf-token" content="kSB7Md5blPnqIOUpz7JsvSogUabekSUcoKfooLbc">
+    <meta name="csrf-token" content="ATCNKPIXUoWGMS0NsxPAoRfxr2kF92R9RjKboyY9">
 
     <title>Developer Portfolio &amp; Dynamic CMS — Anis Awadi</title>
     <meta name="description" content="A TALL-stack portfolio backed by an authenticated CMS for case studies, skills, experience, contact messages and a static GitHub Pages export.">
@@ -13,13 +13,13 @@
     <meta property="og:title" content="Developer Portfolio &amp; Dynamic CMS">
     <meta property="og:description" content="A TALL-stack portfolio backed by an authenticated CMS for case studies, skills, experience, contact messages and a static GitHub Pages export.">
     <meta property="og:url" content="https://anis096-dev.github.io/projects/developer-portfolio-dynamic-cms">
-    <meta property="og:image" content="/images/og-cover.svg">
+    <meta property="og:image" content="https://anis096-dev.github.io/images/projects/developer-portfolio-dynamic-cms/cover.svg">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Developer Portfolio &amp; Dynamic CMS">
     <meta name="twitter:description" content="A TALL-stack portfolio backed by an authenticated CMS for case studies, skills, experience, contact messages and a static GitHub Pages export.">
 
     <link rel="canonical" href="https://anis096-dev.github.io/projects/developer-portfolio-dynamic-cms">
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="https://anis096-dev.github.io/favicon.svg" type="image/svg+xml">
 
     <script>
         (() => {
@@ -29,9 +29,7 @@
         })();
     </script>
 
-            <link rel="stylesheet" href="/build/assets/app-Cd4_FMdi.css">
-    <script type="module" src="/build/assets/app-Bwn9szyo.js"></script>
-        
+    <link rel="preload" as="style" href="https://anis096-dev.github.io/build/assets/app-DS3qKVFW.css" /><link rel="modulepreload" as="script" href="https://anis096-dev.github.io/build/assets/app-nEGJqpwr.js" /><link rel="stylesheet" href="https://anis096-dev.github.io/build/assets/app-DS3qKVFW.css" data-navigate-track="reload" /><script type="module" src="https://anis096-dev.github.io/build/assets/app-nEGJqpwr.js" data-navigate-track="reload"></script>    
 </head>
 <body class="min-h-screen bg-zinc-50 font-sans text-zinc-800 antialiased selection:bg-teal-200 selection:text-teal-950 dark:bg-zinc-950 dark:text-zinc-200 dark:selection:bg-teal-500/40">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-teal-600 focus:px-4 focus:py-2 focus:text-white focus:shadow-lg">Skip to content</a>
@@ -108,7 +106,90 @@
                                         <a href="https://anis096-dev.github.io#contact" class="rounded-xl px-4 py-2.5 text-sm font-semibold text-zinc-600 transition hover:text-teal-700 dark:text-zinc-300">Discuss a similar project →</a>
                 </div>
 
+                                    <div class="mt-10 aspect-video overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 shadow-sm dark:border-zinc-800 dark:bg-zinc-800">
+                        <img src="/images/projects/developer-portfolio-dynamic-cms/cover.svg" alt="Developer Portfolio &amp; Dynamic CMS cover image" class="h-full w-full object-cover">
+                    </div>
+                
+                <div x-data="{
+        open: false,
+        index: 0,
+        images: JSON.parse('[{\u0022url\u0022:\u0022\\\/images\\\/projects\\\/developer-portfolio-dynamic-cms\\\/architecture.svg\u0022,\u0022alt\u0022:\u0022Developer Portfolio \\u0026 Dynamic CMS screenshot 1\u0022},{\u0022url\u0022:\u0022\\\/images\\\/projects\\\/developer-portfolio-dynamic-cms\\\/dashboard.svg\u0022,\u0022alt\u0022:\u0022Developer Portfolio \\u0026 Dynamic CMS screenshot 2\u0022}]'),
+        get current() { return this.images[this.index] },
+        init() {
+            this.$watch('open', (value) => { document.body.style.overflow = value ? 'hidden' : '' })
+        },
+        openAt(position) {
+            this.index = position
+            this.open = true
+        },
+        close() { this.open = false },
+        next() { this.index = (this.index + 1) % this.images.length },
+        previous() { this.index = (this.index - 1 + this.images.length) % this.images.length },
+        handleKeydown(event) {
+            if (! this.open) return
+            if (event.key === 'Escape') { event.preventDefault(); this.close() }
+            if (event.key === 'ArrowRight') { event.preventDefault(); this.next() }
+            if (event.key === 'ArrowLeft') { event.preventDefault(); this.previous() }
+        }
+    }" @keydown.window="handleKeydown($event)">
+        <section class="mt-12" aria-labelledby="gallery-title">
+            <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-widest text-teal-700 dark:text-teal-300">Visual walkthrough</p>
+                    <h2 id="gallery-title" class="mt-2 text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">Screenshot gallery</h2>
+                </div>
+                <p class="text-sm text-zinc-500 dark:text-zinc-400">Click any screenshot to open the full-screen viewer · 2 images</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                                    <button type="button"
+                            @click="openAt(0)"
+                            aria-label="Open screenshot 1 of 2"
+                            class="group relative aspect-video overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-zinc-800 dark:bg-zinc-800">
+                        <img src="/images/projects/developer-portfolio-dynamic-cms/architecture.svg"
+                             alt="Developer Portfolio &amp; Dynamic CMS screenshot 1"
+                             loading="lazy"
+                             class="h-full w-full object-cover transition duration-500 ease-out group-hover:scale-105">
+                        <span class="absolute bottom-2 left-2 rounded-md bg-zinc-950/65 px-2 py-0.5 text-xs font-medium text-white opacity-0 transition group-hover:opacity-100">1</span>
+                    </button>
+                                    <button type="button"
+                            @click="openAt(1)"
+                            aria-label="Open screenshot 2 of 2"
+                            class="group relative aspect-video overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-zinc-800 dark:bg-zinc-800">
+                        <img src="/images/projects/developer-portfolio-dynamic-cms/dashboard.svg"
+                             alt="Developer Portfolio &amp; Dynamic CMS screenshot 2"
+                             loading="lazy"
+                             class="h-full w-full object-cover transition duration-500 ease-out group-hover:scale-105">
+                        <span class="absolute bottom-2 left-2 rounded-md bg-zinc-950/65 px-2 py-0.5 text-xs font-medium text-white opacity-0 transition group-hover:opacity-100">2</span>
+                    </button>
                             </div>
+        </section>
+
+        <div x-show="open"
+             x-cloak
+             x-transition.opacity.duration.150ms
+             role="dialog"
+             aria-modal="true"
+             aria-label="Screenshot viewer"
+             @click.self="close()"
+             class="fixed inset-0 z-[100] flex items-center justify-center bg-zinc-950/90 p-4 backdrop-blur-sm sm:p-8">
+            <button type="button"
+                    @click="close()"
+                    aria-label="Close gallery"
+                    class="absolute right-5 top-5 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-xl text-white transition hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400">×</button>
+
+            <div class="flex w-full max-w-6xl flex-col items-center gap-4">
+                <img :src="current.url" :alt="current.alt" class="max-h-[78vh] w-auto max-w-full rounded-xl object-contain shadow-2xl">
+
+                <div class="flex items-center gap-4 text-sm font-medium text-zinc-100">
+                    <button type="button" @click="previous()" class="rounded-lg border border-white/20 px-3 py-1.5 transition hover:border-teal-400 hover:text-teal-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400">← Previous</button>
+                    <span x-text="`${index + 1} / ${images.length}`" aria-live="polite" class="min-w-12 text-center tabular-nums text-zinc-300"></span>
+                    <button type="button" @click="next()" class="rounded-lg border border-white/20 px-3 py-1.5 transition hover:border-teal-400 hover:text-teal-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400">Next →</button>
+                </div>
+            </div>
+        </div>
+    </div>
+            </div>
         </header>
 
         <div class="mx-auto grid max-w-5xl gap-12 px-5 py-14 sm:px-8 lg:grid-cols-[1fr_240px] lg:py-20">
