@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PortfolioController;
+use App\Http\Controllers\ResumeController;
 use App\Http\Controllers\VerifyEmailController;
 use App\Livewire\Admin\Dashboard;
 use App\Livewire\Admin\EducationManager;
@@ -17,6 +18,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PortfolioController::class, 'index'])->name('home');
 Route::get('/projects/{project:slug}', [PortfolioController::class, 'project'])->name('projects.show');
+
+Route::get('/resume', [ResumeController::class, 'preview'])->name('resume.preview');
+Route::get('/resume/download', [ResumeController::class, 'download'])->name('resume.download');
 
 Route::livewire('/login', LoginForm::class)->name('login');
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');

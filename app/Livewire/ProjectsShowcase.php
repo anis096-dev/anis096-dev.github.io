@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
-use App\Enums\ProjectCategory;
 use App\Models\Project;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -25,10 +24,7 @@ class ProjectsShowcase extends Component
      */
     public function categories(): array
     {
-        return array_merge(['All'], array_map(
-            fn (ProjectCategory $category): string => $category->value,
-            ProjectCategory::cases(),
-        ));
+        return array_merge(['All'], Project::categories());
     }
 
     public function setCategory(string $category): void
@@ -48,10 +44,8 @@ class ProjectsShowcase extends Component
     #[Computed]
     public function projects(): Collection
     {
-        $selected = ProjectCategory::tryFrom($this->category);
-
         return Project::query()
-            ->byCategory($selected)
+            ->byCategory($this->category === 'All' ? null : $this->category)
             ->search($this->search)
             ->ordered()
             ->get();

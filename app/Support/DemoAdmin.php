@@ -31,7 +31,7 @@ final class DemoAdmin
                 'id' => $project->id,
                 'title' => $project->title,
                 'slug' => $project->slug,
-                'category' => $project->category?->value ?? (string) $project->category,
+                'category' => $project->category,
                 'short_summary' => $project->short_summary,
                 'case_study_markdown' => $project->case_study_markdown,
                 'tech_stack' => $project->tech_stack ?? [],
@@ -43,7 +43,7 @@ final class DemoAdmin
             'skills' => Skill::query()->ordered()->get()->map(static fn (Skill $skill): array => [
                 'id' => $skill->id,
                 'name' => $skill->name,
-                'category' => $skill->category?->value ?? (string) $skill->category,
+                'category' => $skill->category,
                 'proficiency' => $skill->proficiency,
                 'sort_order' => (int) $skill->sort_order,
             ])->all(),

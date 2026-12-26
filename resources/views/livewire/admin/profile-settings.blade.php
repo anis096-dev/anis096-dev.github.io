@@ -57,8 +57,9 @@
                 <label for="pr-resume" class="block text-sm font-medium">Resume PDF <span class="font-normal text-zinc-400">(max 5 MB)</span></label>
                 <input id="pr-resume" type="file" wire:model="resume" accept="application/pdf" class="mt-1.5 w-full text-sm">
                 @error('resume') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
-                @if ($profile?->resume_pdf_path)
-                    <a href="{{ $profile->resumeUrl() }}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-block text-sm font-medium text-teal-700 hover:underline dark:text-teal-300">Current resume ↗</a>
+                @if ($profile?->resumeUrl())
+                    <a href="{{ $profile->resumeUrl() }}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-block text-sm font-medium text-teal-700 hover:underline dark:text-teal-300">Current resume</a>
+                    <a href="{{ $profile->resumeDownloadUrl() }}" class="mt-2 ml-3 inline-block text-sm font-medium text-teal-700 hover:underline dark:text-teal-300">Download</a>
                 @endif
             </div>
         </div>

@@ -27,7 +27,7 @@ class ProjectFactory extends Factory
             'user_id' => User::factory(),
             'title' => $title,
             'slug' => Str::slug($title),
-            'category' => fake()->randomElement(ProjectCategory::cases()),
+            'category' => fake()->randomElement(array_column(ProjectCategory::cases(), 'value')),
             'short_summary' => fake()->sentence(),
             'case_study_markdown' => "## Problem\n\n".fake()->paragraph()."\n\n## Architecture\n\n".fake()->paragraph()."\n\n## Impact\n\n".fake()->paragraph(),
             'tech_stack' => ['PHP 8.4', 'Laravel 13', 'Livewire 4', 'MySQL'],

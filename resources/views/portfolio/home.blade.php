@@ -37,7 +37,8 @@
                     <a href="#projects" class="rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900">View Projects</a>
                     <a href="#contact" class="rounded-xl border border-zinc-300 bg-white px-5 py-3 text-sm font-semibold text-zinc-700 transition hover:border-teal-500 hover:text-teal-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">Contact Me</a>
                     @if ($resumeUrl = $profile->resumeUrl())
-                        <a href="{{ $resumeUrl }}" target="_blank" rel="noopener noreferrer" class="rounded-xl px-4 py-3 text-sm font-semibold text-zinc-600 transition hover:text-teal-700 dark:text-zinc-300 dark:hover:text-teal-300">Download CV ↗</a>
+                        <a href="{{ $resumeUrl }}" target="_blank" rel="noopener noreferrer" class="rounded-xl border border-zinc-300 bg-white px-5 py-3 text-sm font-semibold text-zinc-700 transition hover:border-teal-500 hover:text-teal-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">View CV</a>
+                        <a href="{{ $profile->resumeDownloadUrl() }}" class="rounded-xl px-4 py-3 text-sm font-semibold text-zinc-600 transition hover:text-teal-700 dark:text-zinc-300 dark:hover:text-teal-300">Download CV</a>
                     @endif
                 </div>
 
@@ -110,7 +111,7 @@
         </div>
 
         <div class="grid gap-5 md:grid-cols-3">
-            @foreach ($skills->groupBy(fn ($skill) => $skill->category->value) as $category => $group)
+            @foreach ($skills->groupBy(fn ($skill) => $skill->category ?? 'Uncategorized') as $category => $group)
                 <article class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:border-teal-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-teal-700/60">
                     <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{{ $category }}</h3>
                     <ul class="mt-5 flex flex-wrap gap-2">

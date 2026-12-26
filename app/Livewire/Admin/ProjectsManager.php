@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Livewire\Admin;
 
-use App\Enums\ProjectCategory;
 use App\Models\Profile;
 use App\Models\Project;
 use App\Support\ProjectImageStorage;
@@ -58,7 +57,6 @@ class ProjectsManager extends Component
     public function mount(): void
     {
         $this->authorize('viewAny', Project::class);
-        $this->category = ProjectCategory::cases()[0]->value;
     }
 
     public function create(): void
@@ -78,7 +76,7 @@ class ProjectsManager extends Component
         $this->editingId = $project->id;
         $this->title = $project->title;
         $this->slug = $project->slug;
-        $this->category = $project->category->value;
+        $this->category = $project->category ?? '';
         $this->shortSummary = $project->short_summary;
         $this->caseStudyMarkdown = $project->case_study_markdown;
         $this->techStackInput = implode(', ', $project->tech_stack ?? []);
@@ -93,6 +91,8 @@ class ProjectsManager extends Component
     {
         $project = $this->editingId ? Project::findOrFail($this->editingId) : new Project;
         $this->authorize($this->editingId ? 'update' : 'create', $project);
+
+        $this->category = trim($this->category);
 
         $validated = $this->validate($this->validationRules());
 
@@ -129,7 +129,7 @@ class ProjectsManager extends Component
             'user_id' => auth()->id(),
             'title' => $validated['title'],
             'slug' => $slug,
-            'category' => $validated['category'],
+            'category' => $validated['category'] ?: null,
             'short_summary' => $validated['shortSummary'],
             'case_study_markdown' => $validated['caseStudyMarkdown'],
             'tech_stack' => $this->techStackArray(),
@@ -269,7 +269,7 @@ class ProjectsManager extends Component
         return [
             'title' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('projects', 'slug')->ignore($this->editingId)],
-            'category' => ['required', Rule::in(array_map(fn (ProjectCategory $category): string => $category->value, ProjectCategory::cases()))],
+            'category' => ['nullable', 'string', 'max:100'],
             'shortSummary' => ['required', 'string', 'max:500'],
             'caseStudyMarkdown' => ['required', 'string', 'min:20'],
             'techStackInput' => ['required', 'string'],
@@ -296,11 +296,10 @@ class ProjectsManager extends Component
     private function resetForm(): void
     {
         $this->reset([
-            'title', 'slug', 'shortSummary', 'caseStudyMarkdown', 'techStackInput',
+            'title', 'slug', 'category', 'shortSummary', 'caseStudyMarkdown', 'techStackInput',
             'githubUrl', 'liveDemoUrl', 'isFeatured', 'sortOrder',
         ]);
         $this->discardUploads();
-        $this->category = ProjectCategory::cases()[0]->value;
         $this->editingId = null;
         $this->showForm = false;
         $this->resetValidation();
@@ -326,7 +325,7 @@ class ProjectsManager extends Component
     {
         return view('livewire.admin.projects-manager', [
             'projects' => Project::query()->ordered()->get(),
-            'categories' => array_map(fn (ProjectCategory $category): string => $category->value, ProjectCategory::cases()),
+            'categories' => Project::categories(),
             'editingProject' => $this->editingId ? Project::find($this->editingId) : null,
         ]);
     }

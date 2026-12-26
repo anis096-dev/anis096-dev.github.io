@@ -97,9 +97,10 @@
                     </label>
                     <label class="space-y-1.5">
                         <span class="block text-xs font-medium text-zinc-700 dark:text-zinc-200">Category</span>
-                        <select x-model="form.category" class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100">
-                            <template x-for="category in config.projectCategories" :key="category"><option :value="category" x-text="category"></option></template>
-                        </select>
+                        <input type="text" list="demo-project-categories" x-model="form.category" placeholder="Choose or type a new category" class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100">
+                        <datalist id="demo-project-categories">
+                            <template x-for="category in projectCategories" :key="category"><option :value="category"></option></template>
+                        </datalist>
                     </label>
                     <label class="space-y-1.5">
                         <span class="block text-xs font-medium text-zinc-700 dark:text-zinc-200">Sort order</span>
@@ -182,9 +183,10 @@
                     </label>
                     <label class="space-y-1.5">
                         <span class="block text-xs font-medium text-zinc-700 dark:text-zinc-200">Category</span>
-                        <select x-model="form.category" class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100">
-                            <template x-for="category in config.skillCategories" :key="category"><option :value="category" x-text="category"></option></template>
-                        </select>
+                        <input type="text" list="demo-skill-categories" x-model="form.category" placeholder="Choose or type a new category" class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100">
+                        <datalist id="demo-skill-categories">
+                            <template x-for="category in skillCategories" :key="category"><option :value="category"></option></template>
+                        </datalist>
                     </label>
                     <label class="space-y-1.5">
                         <span class="block text-xs font-medium text-zinc-700 dark:text-zinc-200">Proficiency</span>

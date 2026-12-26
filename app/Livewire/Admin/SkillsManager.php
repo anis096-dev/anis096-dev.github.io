@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Livewire\Admin;
 
-use App\Enums\SkillCategory;
 use App\Models\Profile;
 use App\Models\Skill;
 use Illuminate\Contracts\View\View;
@@ -31,7 +30,6 @@ class SkillsManager extends Component
     public function mount(): void
     {
         $this->authorize('viewAny', Skill::class);
-        $this->category = SkillCategory::cases()[0]->value;
     }
 
     public function create(): void
@@ -48,7 +46,7 @@ class SkillsManager extends Component
 
         $this->editingId = $skill->id;
         $this->name = $skill->name;
-        $this->category = $skill->category->value;
+        $this->category = $skill->category ?? '';
         $this->proficiency = $skill->proficiency ?? '';
         $this->sortOrder = $skill->sort_order;
         $this->showForm = true;
@@ -59,9 +57,11 @@ class SkillsManager extends Component
         $skill = $this->editingId ? Skill::findOrFail($this->editingId) : new Skill;
         $this->authorize($this->editingId ? 'update' : 'create', $skill);
 
+        $this->category = trim($this->category);
+
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
-            'category' => ['required', 'in:'.implode(',', array_map(fn (SkillCategory $category): string => $category->value, SkillCategory::cases()))],
+            'category' => ['required', 'string', 'max:100'],
             'proficiency' => ['nullable', 'string', 'max:255'],
             'sortOrder' => ['required', 'integer', 'min:0'],
         ]);
@@ -98,8 +98,7 @@ class SkillsManager extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['name', 'proficiency', 'sortOrder']);
-        $this->category = SkillCategory::cases()[0]->value;
+        $this->reset(['name', 'category', 'proficiency', 'sortOrder']);
         $this->editingId = null;
         $this->showForm = false;
         $this->resetValidation();
@@ -108,8 +107,11 @@ class SkillsManager extends Component
     public function render(): View
     {
         return view('livewire.admin.skills-manager', [
-            'skills' => Skill::query()->orderBy('sort_order')->get()->groupBy(fn (Skill $skill): string => $skill->category->value),
-            'categories' => array_map(fn (SkillCategory $category): string => $category->value, SkillCategory::cases()),
+            'skills' => Skill::query()
+                ->orderBy('sort_order')
+                ->get()
+                ->groupBy(fn (Skill $skill): string => $skill->category ?? 'Uncategorized'),
+            'categories' => Skill::categories(),
         ]);
     }
 }

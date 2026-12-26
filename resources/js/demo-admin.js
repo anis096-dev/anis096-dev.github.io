@@ -108,6 +108,20 @@ window.demoAdminSandbox = (seed, config) => ({
         { key: 'messages', label: 'Messages' },
     ],
 
+    get projectCategories() {
+        return [...new Set([
+            ...(config.projectCategories || []),
+            ...(this.data.projects || []).map((item) => item.category),
+        ].filter(Boolean))].sort();
+    },
+
+    get skillCategories() {
+        return [...new Set([
+            ...(config.skillCategories || []),
+            ...(this.data.skills || []).map((item) => item.category),
+        ].filter(Boolean))].sort();
+    },
+
     init() {
         // On localhost the server already verified the demo account; a flash
         // message starts the timer at login rather than at first page load.
@@ -308,7 +322,7 @@ window.demoAdminSandbox = (seed, config) => ({
             record = {
                 title,
                 slug: String(form.slug || '').trim() || slugify(title),
-                category: form.category || config.projectCategories[0],
+                category: String(form.category || '').trim() || this.projectCategories[0] || '',
                 short_summary: String(form.short_summary || ''),
                 case_study_markdown: String(form.case_study_markdown || ''),
                 tech_stack: splitList(form.techStack),
@@ -326,7 +340,7 @@ window.demoAdminSandbox = (seed, config) => ({
 
             record = {
                 name,
-                category: form.category || config.skillCategories[0],
+                category: String(form.category || '').trim() || this.skillCategories[0] || '',
                 proficiency: String(form.proficiency || ''),
                 sort_order: Number(form.sortOrder) || 0,
             };

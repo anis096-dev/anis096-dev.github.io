@@ -20,8 +20,8 @@
                 <div class="mt-8 flex flex-wrap items-center gap-3">
                     <span @class([
                         'rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset',
-                        $project->category->badgeClass(),
-                    ])>{{ $project->category->label() }}</span>
+                        $project->categoryBadgeClass(),
+                    ])>{{ $project->category ?? 'Uncategorized' }}</span>
                     @if ($project->is_featured)
                         <span class="text-xs font-medium uppercase tracking-wide text-zinc-400">Featured case study</span>
                     @endif
@@ -72,11 +72,11 @@
         @if ($relatedProjects->isNotEmpty())
             <section class="border-t border-zinc-200 bg-white/70 py-14 dark:border-zinc-800 dark:bg-zinc-900/30" aria-labelledby="related-title">
                 <div class="mx-auto max-w-5xl px-5 sm:px-8">
-                    <h2 id="related-title" class="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">More in {{ $project->category->label() }}</h2>
+                    <h2 id="related-title" class="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">More in {{ $project->category ?? 'Uncategorized' }}</h2>
                     <div class="mt-6 grid gap-4 sm:grid-cols-2">
                         @foreach ($relatedProjects as $related)
                             <a href="{{ route('projects.show', $related) }}" class="group rounded-2xl border border-zinc-200 bg-white p-5 transition hover:border-teal-300 dark:border-zinc-800 dark:bg-zinc-900">
-                                <p class="text-xs font-medium text-zinc-400">{{ $related->category->label() }}</p>
+                                <p class="text-xs font-medium text-zinc-400">{{ $related->category ?? 'Uncategorized' }}</p>
                                 <h3 class="mt-2 font-semibold text-zinc-900 transition group-hover:text-teal-700 dark:text-zinc-100">{{ $related->title }}</h3>
                                 <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-300">{{ $related->short_summary }}</p>
                             </a>

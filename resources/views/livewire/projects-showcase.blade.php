@@ -44,8 +44,8 @@
                         <div class="mt-5 flex items-center justify-between gap-3">
                             <span @class([
                                 'rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset',
-                                $project->category->badgeClass(),
-                            ])>{{ $project->category->label() }}</span>
+                                $project->categoryBadgeClass(),
+                            ])>{{ $project->category ?? 'Uncategorized' }}</span>
                             @if ($project->is_featured)
                                 <span class="text-xs font-medium text-zinc-400">Featured</span>
                             @endif

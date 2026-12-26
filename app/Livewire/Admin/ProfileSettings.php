@@ -87,11 +87,19 @@ class ProfileSettings extends Component
         $resumePath = $profile->resume_pdf_path;
 
         if ($this->resume instanceof TemporaryUploadedFile) {
-            if ($resumePath) {
+            $storedPath = $this->resume->store('resumes', 'public');
+
+            if ($storedPath === false || ! Storage::disk('public')->exists($storedPath)) {
+                $this->addError('resume', 'The resume could not be uploaded. Please try again.');
+
+                return;
+            }
+
+            if ($resumePath && Storage::disk('public')->exists($resumePath)) {
                 Storage::disk('public')->delete($resumePath);
             }
 
-            $resumePath = $this->resume->store('resumes', 'public');
+            $resumePath = $storedPath;
         }
 
         $profile->fill([

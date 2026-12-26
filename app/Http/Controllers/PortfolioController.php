@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Enums\ProjectCategory;
 use App\Models\Education;
 use App\Models\Experience;
 use App\Models\Profile;
@@ -26,10 +25,7 @@ class PortfolioController extends Controller
             'educations' => Education::query()->ordered()->get(),
             'featuredProjects' => Project::query()->featured()->ordered()->get(),
             'allProjects' => Project::query()->ordered()->get(),
-            'projectCategories' => array_merge(['All'], array_map(
-                fn (ProjectCategory $category): string => $category->value,
-                ProjectCategory::cases(),
-            )),
+            'projectCategories' => array_merge(['All'], Project::categories()),
             'isStaticExport' => StaticExport::active(),
         ]);
     }

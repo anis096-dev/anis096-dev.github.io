@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Enums\ProjectCategory;
+use App\Support\CategoryBadge;
 use App\Support\ProjectImageStorage;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -42,7 +42,6 @@ class Project extends Model
     protected function casts(): array
     {
         return [
-            'category' => ProjectCategory::class,
             'tech_stack' => 'array',
             'gallery_images' => 'array',
             'is_featured' => 'boolean',
@@ -77,9 +76,9 @@ class Project extends Model
     /**
      * @param  Builder<Project>  $query
      */
-    public function scopeByCategory(Builder $query, ?ProjectCategory $category): Builder
+    public function scopeByCategory(Builder $query, ?string $category): Builder
     {
-        return $category ? $query->where('category', $category->value) : $query;
+        return $category ? $query->where('category', $category) : $query;
     }
 
     /**
@@ -155,5 +154,29 @@ class Project extends Model
             'html_input' => 'strip',
             'allow_unsafe_links' => false,
         ]);
+    }
+
+    public function categoryBadgeClass(): string
+    {
+        return CategoryBadge::classes($this->category);
+    }
+
+    /**
+     * Distinct category names currently stored in the database.
+     *
+     * @return array<int, string>
+     */
+    public static function categories(): array
+    {
+        return static::query()
+            ->whereNotNull('category')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category')
+            ->map(static fn (mixed $category): string => trim((string) $category))
+            ->filter(static fn (string $category): bool => $category !== '')
+            ->unique()
+            ->values()
+            ->all();
     }
 }

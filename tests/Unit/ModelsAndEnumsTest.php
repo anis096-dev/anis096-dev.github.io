@@ -27,21 +27,38 @@ it('filters projects by category featured status and search term', function () {
     $health = Project::factory()->for($profile)->featured()->create([
         'title' => 'Clinic Scheduler',
         'slug' => 'clinic-scheduler',
-        'category' => ProjectCategory::HealthIt,
+        'category' => ProjectCategory::HealthIt->value,
         'tech_stack' => ['Laravel', 'MySQL'],
     ]);
     $commerce = Project::factory()->for($profile)->create([
         'title' => 'Storefront',
         'slug' => 'storefront',
-        'category' => ProjectCategory::ECommerce,
+        'category' => ProjectCategory::ECommerce->value,
         'tech_stack' => ['Laravel', 'Stripe API'],
         'is_featured' => false,
     ]);
 
     expect(Project::featured()->pluck('id')->all())->toBe([$health->id])
-        ->and(Project::byCategory(ProjectCategory::ECommerce)->pluck('id')->all())->toBe([$commerce->id])
+        ->and(Project::byCategory(ProjectCategory::ECommerce->value)->pluck('id')->all())->toBe([$commerce->id])
         ->and(Project::search('stripe')->pluck('id')->all())->toBe([$commerce->id])
         ->and(Project::search('  ')->count())->toBe(2);
+});
+
+it('stores arbitrary custom categories and lists distinct categories', function () {
+    $profile = Profile::factory()->create();
+
+    $skill = Skill::factory()->for($profile)->create(['name' => 'Custom Skill', 'category' => 'Developer Experience']);
+    $project = Project::factory()->for($profile)->create([
+        'title' => 'Custom Category Project',
+        'slug' => 'custom-category-project',
+        'category' => 'Fintech',
+    ]);
+
+    expect($skill->fresh()->category)->toBe('Developer Experience')
+        ->and($project->fresh()->category)->toBe('Fintech')
+        ->and(Skill::categories())->toContain('Developer Experience')
+        ->and(Project::categories())->toContain('Fintech')
+        ->and(Project::byCategory('Fintech')->pluck('id')->all())->toBe([$project->id]);
 });
 
 it('formats experience and education periods', function () {

@@ -15,11 +15,13 @@
                 </div>
                 <div>
                     <label for="s-category" class="block text-sm font-medium">Category</label>
-                    <select id="s-category" wire:model="category" class="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                    <input id="s-category" type="text" list="s-category-options" wire:model="category" autocomplete="off" placeholder="Choose or type a new category" class="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                    <datalist id="s-category-options">
                         @foreach ($categories as $option)
-                            <option value="{{ $option }}">{{ $option }}</option>
+                            <option value="{{ $option }}"></option>
                         @endforeach
-                    </select>
+                    </datalist>
+                    <p class="mt-1 text-xs text-zinc-500">Pick an existing category or type a new one to create it on save.</p>
                     @error('category') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
                 </div>
                 <div>

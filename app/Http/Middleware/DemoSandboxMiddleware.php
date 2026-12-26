@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Enums\EducationType;
-use App\Enums\ProjectCategory;
-use App\Enums\SkillCategory;
+use App\Models\Project;
+use App\Models\Skill;
 use App\Support\DemoAdmin;
 use App\Support\StaticExport;
 use Closure;
@@ -50,8 +50,8 @@ final class DemoSandboxMiddleware
                     'minutes' => DemoAdmin::SESSION_MINUTES,
                     'isStatic' => $exporting,
                     'startSession' => ! $exporting && session()->pull('demo_login', false),
-                    'projectCategories' => array_column(ProjectCategory::cases(), 'value'),
-                    'skillCategories' => array_column(SkillCategory::cases(), 'value'),
+                    'projectCategories' => Project::categories(),
+                    'skillCategories' => Skill::categories(),
                     'educationTypes' => array_column(EducationType::cases(), 'value'),
                 ],
             ]);

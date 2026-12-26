@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Enums\SkillCategory;
 use Database\Factories\SkillFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,7 +23,6 @@ class Skill extends Model
     protected function casts(): array
     {
         return [
-            'category' => SkillCategory::class,
             'sort_order' => 'integer',
         ];
     }
@@ -48,8 +46,27 @@ class Skill extends Model
     /**
      * @param  Builder<Skill>  $query
      */
-    public function scopeByCategory(Builder $query, SkillCategory $category): Builder
+    public function scopeByCategory(Builder $query, ?string $category): Builder
     {
-        return $query->where('category', $category->value);
+        return $category ? $query->where('category', $category) : $query;
+    }
+
+    /**
+     * Distinct category names currently stored in the database.
+     *
+     * @return array<int, string>
+     */
+    public static function categories(): array
+    {
+        return static::query()
+            ->whereNotNull('category')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category')
+            ->map(static fn (mixed $category): string => trim((string) $category))
+            ->filter(static fn (string $category): bool => $category !== '')
+            ->unique()
+            ->values()
+            ->all();
     }
 }

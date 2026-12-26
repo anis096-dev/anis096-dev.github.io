@@ -73,6 +73,19 @@ class Profile extends Model
 
     public function resumeUrl(): ?string
     {
-        return $this->resume_pdf_path ? Storage::disk('public')->url($this->resume_pdf_path) : null;
+        if (! $this->resume_pdf_path || ! Storage::disk('public')->exists($this->resume_pdf_path)) {
+            return null;
+        }
+
+        return route('resume.preview');
+    }
+
+    public function resumeDownloadUrl(): ?string
+    {
+        if (! $this->resume_pdf_path || ! Storage::disk('public')->exists($this->resume_pdf_path)) {
+            return null;
+        }
+
+        return route('resume.download');
     }
 }

@@ -47,7 +47,7 @@ it('renders a case study with its markdown content and metadata', function () {
     Project::factory()->create([
         'title' => 'Clinic Analytics Portal',
         'slug' => 'clinic-analytics-portal',
-        'category' => ProjectCategory::HealthIt,
+        'category' => ProjectCategory::HealthIt->value,
     ]);
 
     $this->get('/projects/ehealth-online-appointment-platform')

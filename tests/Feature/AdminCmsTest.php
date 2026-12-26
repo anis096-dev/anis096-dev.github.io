@@ -10,6 +10,7 @@ use App\Livewire\Admin\ProjectsManager;
 use App\Livewire\Admin\SkillsManager;
 use App\Livewire\Admin\UnreadBadge;
 use App\Livewire\LoginForm;
+use App\Livewire\ProjectsShowcase;
 use App\Models\ContactMessage;
 use App\Models\Experience;
 use App\Models\Profile;
@@ -103,7 +104,7 @@ it('creates updates and deletes skills', function () {
         ->assertHasNoErrors();
 
     $skill = Skill::where('name', 'Redis')->firstOrFail();
-    expect($skill->category)->toBe(SkillCategory::DatabasesAndDevops);
+    expect($skill->category)->toBe(SkillCategory::DatabasesAndDevops->value);
 
     Livewire::test(SkillsManager::class)
         ->call('edit', $skill->id)
@@ -115,6 +116,53 @@ it('creates updates and deletes skills', function () {
 
     Livewire::test(SkillsManager::class)->call('delete', $skill->id);
     expect(Skill::where('name', 'Redis Queues')->exists())->toBeFalse();
+});
+
+it('creates skills and projects with brand-new categories and lists them afterwards', function () {
+    Livewire::test(SkillsManager::class)
+        ->call('create')
+        ->assertSee('list="s-category-options"', false)
+        ->set('name', 'GraphQL Federation')
+        ->set('category', '  API Design  ')
+        ->set('sortOrder', 5)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $skill = Skill::where('name', 'GraphQL Federation')->firstOrFail();
+    expect($skill->category)->toBe('API Design');
+
+    Livewire::test(SkillsManager::class)
+        ->call('create')
+        ->assertSee('<option value="API Design">', false)
+        ->call('cancel');
+
+    Livewire::test(ProjectsManager::class)
+        ->call('create')
+        ->assertSee('list="p-category-options"', false)
+        ->set('title', 'Treasury Reconciliation Hub')
+        ->set('slug', 'treasury-reconciliation-hub')
+        ->set('category', 'Fintech')
+        ->set('shortSummary', 'A reconciliation dashboard for finance teams.')
+        ->set('caseStudyMarkdown', "## Problem\n\nManual reconciliation was slow and error prone.\n\n## Impact\n\nClosing time fell by half.")
+        ->set('techStackInput', 'Laravel 13, MySQL')
+        ->set('sortOrder', 4)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $project = Project::where('slug', 'treasury-reconciliation-hub')->firstOrFail();
+    expect($project->category)->toBe('Fintech');
+
+    Livewire::test(ProjectsManager::class)
+        ->call('create')
+        ->assertSee('<option value="Fintech">', false)
+        ->call('cancel');
+
+    Livewire::test(ProjectsShowcase::class)
+        ->assertSee('Fintech')
+        ->call('setCategory', 'Fintech')
+        ->assertSet('category', 'Fintech')
+        ->assertSee('Treasury Reconciliation Hub')
+        ->assertDontSee('eHealth Online Appointment Platform');
 });
 
 it('creates current experience entries and parses highlights', function () {

@@ -21,7 +21,7 @@ class SkillFactory extends Factory
         return [
             'profile_id' => Profile::factory(),
             'name' => fake()->unique()->word(),
-            'category' => fake()->randomElement(SkillCategory::cases()),
+            'category' => fake()->randomElement(array_column(SkillCategory::cases(), 'value')),
             'proficiency' => null,
             'sort_order' => fake()->numberBetween(1, 50),
         ];

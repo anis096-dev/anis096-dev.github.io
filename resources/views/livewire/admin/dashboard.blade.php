@@ -49,6 +49,17 @@
                     <dt class="text-xs uppercase tracking-wide text-zinc-400">Administrator</dt>
                     <dd class="mt-1 font-medium text-zinc-800 dark:text-zinc-100">{{ $admin?->email ?? 'None' }}</dd>
                 </div>
+                <div>
+                    <dt class="text-xs uppercase tracking-wide text-zinc-400">CV / Resume</dt>
+                    <dd class="mt-1">
+                        @if ($profile?->resumeUrl())
+                            <a href="{{ $profile->resumeUrl() }}" target="_blank" rel="noopener noreferrer" class="font-medium text-teal-700 hover:underline dark:text-teal-300">View CV ↗</a>
+                            <a href="{{ $profile->resumeDownloadUrl() }}" class="ml-3 font-medium text-teal-700 hover:underline dark:text-teal-300">Download ↓</a>
+                        @else
+                            <span class="font-medium text-zinc-500">Not uploaded</span>
+                        @endif
+                    </dd>
+                </div>
             </dl>
             <a href="{{ route('admin.profile') }}" class="mt-6 inline-block rounded-lg border border-zinc-300 px-3.5 py-2 text-sm font-medium text-zinc-700 transition hover:border-teal-500 hover:text-teal-700 dark:border-zinc-700 dark:text-zinc-200">Edit profile</a>
         </article>
