@@ -36,6 +36,7 @@
                         ['route' => 'admin.educations', 'label' => 'Education', 'icon' => '▧'],
                         ['route' => 'admin.profile', 'label' => 'Profile Settings', 'icon' => '⚙'],
                         ['route' => 'admin.messages', 'label' => 'Messages', 'icon' => '✉'],
+                        ['route' => 'admin.job-applications', 'label' => 'AI Job Match & CV Builder', 'icon' => '✦'],
                     ];
                 @endphp
 

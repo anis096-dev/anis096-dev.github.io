@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\JobApplicationCvController;
 use App\Http\Controllers\PortfolioController;
 use App\Http\Controllers\ResumeController;
 use App\Http\Controllers\VerifyEmailController;
 use App\Livewire\Admin\Dashboard;
 use App\Livewire\Admin\EducationManager;
 use App\Livewire\Admin\ExperienceManager;
+use App\Livewire\Admin\JobApplicationsManager;
 use App\Livewire\Admin\MessagesInbox;
 use App\Livewire\Admin\ProfileSettings;
 use App\Livewire\Admin\ProjectsManager;
@@ -46,4 +48,9 @@ Route::middleware(['auth', 'verified'])
         Route::livewire('/educations', EducationManager::class)->name('educations');
         Route::livewire('/profile', ProfileSettings::class)->name('profile');
         Route::livewire('/messages', MessagesInbox::class)->name('messages');
+        Route::livewire('/job-applications', JobApplicationsManager::class)->name('job-applications');
+        Route::get('/job-applications/{jobApplication}/preview', [JobApplicationCvController::class, 'preview'])
+            ->name('job-applications.preview');
+        Route::get('/job-applications/{jobApplication}/pdf', [JobApplicationCvController::class, 'pdf'])
+            ->name('job-applications.pdf');
     });
