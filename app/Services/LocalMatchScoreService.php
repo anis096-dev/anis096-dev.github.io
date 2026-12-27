@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Models\Experience;
 use App\Models\Project;
 use App\Models\Skill;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
@@ -184,7 +185,7 @@ class LocalMatchScoreService
 
         if (preg_match_all('/[A-Za-z][A-Za-z0-9]*(?:[+#.\/_-][A-Za-z0-9#+]+)*/', $text, $matches) > 0) {
             foreach ($matches[0] as $raw) {
-                $token = trim($raw, ".-_/+");
+                $token = trim($raw, '.-_/+');
                 if ($this->isStopword($token)) {
                     continue;
                 }
@@ -230,8 +231,8 @@ class LocalMatchScoreService
 
     /**
      * @param  array<int, string>  $skills
-     * @param  \Illuminate\Support\Collection<int, Project>  $projects
-     * @param  \Illuminate\Support\Collection<int, Experience>  $experiences
+     * @param  Collection<int, Project>  $projects
+     * @param  Collection<int, Experience>  $experiences
      */
     private function candidateCorpus(array $skills, $projects, $experiences): string
     {

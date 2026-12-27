@@ -8,7 +8,6 @@ use App\Models\JobApplication;
 use App\Services\AiJobTailorService;
 use App\Services\LocalMatchScoreService;
 use Illuminate\Contracts\View\View;
-use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Validate;
@@ -255,7 +254,6 @@ class JobApplicationsManager extends Component
     }
 
     /**
-     * @param  mixed  $values
      * @return array<int, string>
      */
     private function normalizeStringList(mixed $values): array
