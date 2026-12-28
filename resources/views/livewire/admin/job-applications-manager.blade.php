@@ -225,37 +225,328 @@
                 </div>
             </div>
 
-            {{-- Live web viewer preview + cover letter --}}
-            <div class="grid gap-6 xl:grid-cols-2">
-                {{-- Live A4 preview --}}
+            {{-- Edit & Preview panel + cover letter --}}
+            <div class="grid gap-6 xl:grid-cols-2" x-data="{ fullscreen: @entangle('showPreviewModal') }">
+                {{-- Preview / Customize CV toggle + live A4 preview --}}
                 <div>
-                    <div class="flex items-center justify-between gap-3">
-                        <h3 class="text-sm font-medium">Live CV preview</h3>
-                        @if ($previewUrl && $hasGenerated)
-                            <a href="{{ $previewUrl }}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-teal-700 hover:underline dark:text-teal-300">Open in new tab ↗</a>
-                        @endif
-                    </div>
-                    <div class="mt-2 overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950">
-                        @if ($previewUrl && $hasGenerated)
-                            <iframe
-                                src="{{ $previewUrl }}?t={{ now()->timestamp }}&template={{ $selectedTemplate }}"
-                                wire:key="cv-preview-{{ $selectedTemplate }}-{{ $editingId }}"
-                                title="CV preview"
-                                class="h-[560px] w-full bg-white"
-                                loading="lazy"
-                            ></iframe>
-                        @else
-                            <div class="flex h-[560px] flex-col items-center justify-center gap-2 p-8 text-center text-sm text-zinc-500">
-                                <span class="text-3xl">📄</span>
-                                <p>Generate a tailored CV to preview it here.</p>
-                                <p class="text-xs text-zinc-400">Choose a template above; the preview updates with your selection.</p>
+                    <div class="mb-2 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="inline-flex rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 text-xs dark:border-zinc-700 dark:bg-zinc-950">
+                                <button type="button" wire:click="$set('editorTab', 'preview')"
+                                        @class([
+                                            'rounded-md px-3 py-1.5 font-semibold transition',
+                                            'bg-white text-teal-700 shadow-sm dark:bg-zinc-800 dark:text-teal-300' => $editorTab === 'preview',
+                                            'text-zinc-600 hover:text-zinc-900 dark:text-zinc-300' => $editorTab !== 'preview',
+                                        ])>
+                                    Preview
+                                </button>
+                                <button type="button" wire:click="$set('editorTab', 'customize')"
+                                        @class([
+                                            'rounded-md px-3 py-1.5 font-semibold transition',
+                                            'bg-white text-teal-700 shadow-sm dark:bg-zinc-800 dark:text-teal-300' => $editorTab === 'customize',
+                                            'text-zinc-600 hover:text-zinc-900 dark:text-zinc-300' => $editorTab !== 'customize',
+                                        ])>
+                                    Customize CV
+                                </button>
                             </div>
-                        @endif
+                            <span class="text-[11px] text-zinc-500">Editing is free — zero AI calls. Save &amp; refresh to sync the PDF.</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            @if ($previewUrl && $hasGenerated)
+                                <button type="button" wire:click="openPreviewModal"
+                                        class="rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:border-teal-500 hover:text-teal-700 dark:border-zinc-700 dark:text-zinc-200">
+                                    Expand Preview
+                                </button>
+                                <a href="{{ $previewUrl }}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-teal-700 hover:underline dark:text-teal-300">Open in new tab ↗</a>
+                            @endif
+                        </div>
                     </div>
-                    @if ($previewUrl && $hasGenerated)
-                        <p class="mt-2 text-[11px] text-zinc-500">
-                            The preview and PDF update instantly when you switch templates.
-                        </p>
+
+                    {{-- Preview tab: live A4 preview iframe --}}
+                    @if ($editorTab === 'preview')
+                        <div class="mt-2 overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950">
+                            @if ($previewUrl && $hasGenerated)
+                                <iframe
+                                    src="{{ $previewUrl }}"
+                                    wire:key="cv-preview-{{ $selectedTemplate }}-{{ $editingId }}-{{ $previewVersion }}"
+                                    title="CV preview"
+                                    class="h-[560px] w-full bg-white"
+                                    loading="lazy"
+                                ></iframe>
+                            @else
+                                <div class="flex h-[560px] flex-col items-center justify-center gap-2 p-8 text-center text-sm text-zinc-500">
+                                    <span class="text-3xl">📄</span>
+                                    <p>Generate a tailored CV to preview it here.</p>
+                                    <p class="text-xs text-zinc-400">Choose a template above; the preview updates with your selection.</p>
+                                </div>
+                            @endif
+                        </div>
+                        @if ($previewUrl && $hasGenerated)
+                            <p class="mt-2 text-[11px] text-zinc-500">
+                                The preview updates instantly when you switch templates. Use <strong>Customize CV</strong> to edit content and layout, then <strong>Save &amp; Refresh Preview</strong>.
+                            </p>
+                        @endif
+                    @else
+                        {{-- Customize CV tab: Edit & Preview panel --}}
+                        <div class="mt-2 space-y-5 rounded-xl border border-zinc-200 bg-zinc-50/60 p-4 dark:border-zinc-800 dark:bg-zinc-950/50">
+                            @if (! $hasGenerated)
+                                <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+                                    Generate or save a CV first, then come back here to edit it.
+                                </p>
+                            @endif
+
+                            {{-- Headline + summary --}}
+                            <div class="space-y-3">
+                                <div>
+                                    <label for="cv-headline" class="block text-xs font-semibold uppercase tracking-wide text-zinc-500">Headline</label>
+                                    <input id="cv-headline" type="text" wire:model="cvHeadline" placeholder="Senior Laravel Developer | …"
+                                           class="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                    @error('cvHeadline') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+                                </div>
+                                <div>
+                                    <label for="cv-summary" class="block text-xs font-semibold uppercase tracking-wide text-zinc-500">Professional Summary</label>
+                                    <textarea id="cv-summary" rows="4" wire:model="cvSummary"
+                                              class="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"></textarea>
+                                    @error('cvSummary') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+                                </div>
+                            </div>
+
+                            {{-- Core skills --}}
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wide text-zinc-500">Core Skills</label>
+                                <div class="mt-1.5 flex flex-wrap gap-1.5">
+                                    @forelse ($cvSkills as $index => $skill)
+                                        <span wire:key="skill-{{ $index }}" class="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-xs font-medium text-zinc-700 ring-1 ring-zinc-300 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-zinc-700">
+                                            {{ $skill }}
+                                            <button type="button" wire:click="removeSkill({{ $index }})" aria-label="Remove skill {{ $skill }}" class="-mr-0.5 text-zinc-400 hover:text-red-600">✕</button>
+                                        </span>
+                                    @empty
+                                        <span class="text-xs text-zinc-400">No skills yet.</span>
+                                    @endforelse
+                                </div>
+                                <div class="mt-2 flex gap-2">
+                                    <input type="text" wire:model="newSkill" wire:keydown.enter.prevent="addSkill" placeholder="Add a skill…" aria-label="New skill"
+                                           class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                    <button type="button" wire:click="addSkill" class="shrink-0 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs font-semibold dark:border-zinc-700">+ Add</button>
+                                </div>
+                            </div>
+
+                            {{-- Professional Experience --}}
+                            <div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <label class="block text-xs font-semibold uppercase tracking-wide text-zinc-500">Professional Experience</label>
+                                    <button type="button" wire:click="addExperience" class="rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-semibold dark:border-zinc-700">+ Add entry</button>
+                                </div>
+                                <div class="mt-2 space-y-3">
+                                    @forelse ($cvExperiences as $index => $entry)
+                                        <div wire:key="exp-{{ $index }}" @class(['space-y-2 rounded-lg border p-3', 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900' => $entry['visible'] ?? true, 'border-dashed border-zinc-300 bg-zinc-100/60 opacity-60 dark:border-zinc-700 dark:bg-zinc-900/40' => ! ($entry['visible'] ?? true)])>
+                                            <div class="flex items-start justify-between gap-2">
+                                                <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                                                    <input type="checkbox" wire:model="cvExperiences.{{ $index }}.visible" class="h-4 w-4 accent-teal-600">
+                                                    Show
+                                                </label>
+                                                <button type="button" wire:click="removeExperience({{ $index }})" aria-label="Remove experience entry"
+                                                        class="shrink-0 rounded-lg border border-red-200 px-2 py-1 text-xs font-medium text-red-600 dark:border-red-900">✕</button>
+                                            </div>
+                                            <div class="grid gap-2 sm:grid-cols-2">
+                                                <input type="text" wire:model="cvExperiences.{{ $index }}.role" placeholder="Role title" aria-label="Role title"
+                                                       class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                                <input type="text" wire:model="cvExperiences.{{ $index }}.period" placeholder="Period" aria-label="Period"
+                                                       class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                                <input type="text" wire:model="cvExperiences.{{ $index }}.company" placeholder="Company" aria-label="Company"
+                                                       class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                                <input type="text" wire:model="cvExperiences.{{ $index }}.location" placeholder="Location" aria-label="Location"
+                                                       class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                            </div>
+                                            <textarea rows="4" wire:model="cvExperiences.{{ $index }}.bullets"
+                                                      placeholder="One bullet per line" aria-label="Bullets (one per line)"
+                                                      class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm leading-6 dark:border-zinc-700 dark:bg-zinc-950"></textarea>
+                                            <div class="flex items-center justify-between text-[11px] text-zinc-500">
+                                                <span>One bullet per line.</span>
+                                                <button type="button" wire:click="addExperienceBullet({{ $index }})" class="font-semibold text-teal-700 hover:underline dark:text-teal-300">+ Add bullet</button>
+                                            </div>
+                                        </div>
+                                    @empty
+                                        <p class="text-xs text-zinc-400">No experience entries yet.</p>
+                                    @endforelse
+                                </div>
+                            </div>
+
+                            {{-- Relevant Projects --}}
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wide text-zinc-500">Relevant Projects</label>
+                                <div class="mt-2 space-y-3">
+                                    @forelse ($cvProjects as $index => $entry)
+                                        <div wire:key="proj-{{ $index }}" @class(['space-y-2 rounded-lg border p-3', 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900' => $entry['visible'] ?? true, 'border-dashed border-zinc-300 bg-zinc-100/60 opacity-60 dark:border-zinc-700 dark:bg-zinc-900/40' => ! ($entry['visible'] ?? true)])>
+                                            <div class="flex items-start justify-between gap-2">
+                                                <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                                                    <input type="checkbox" wire:model="cvProjects.{{ $index }}.visible" class="h-4 w-4 accent-teal-600">
+                                                    Show
+                                                </label>
+                                                <button type="button" wire:click="removeProject({{ $index }})" aria-label="Remove project entry"
+                                                        class="shrink-0 rounded-lg border border-red-200 px-2 py-1 text-xs font-medium text-red-600 dark:border-red-900">✕</button>
+                                            </div>
+                                            <input type="text" wire:model="cvProjects.{{ $index }}.title" placeholder="Project title" aria-label="Project title"
+                                                   class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                            <textarea rows="2" wire:model="cvProjects.{{ $index }}.summary" placeholder="Project description" aria-label="Project description"
+                                                      class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950"></textarea>
+                                            <input type="text" wire:model="cvProjects.{{ $index }}.tech_stack" placeholder="Tech list (comma separated)" aria-label="Tech list"
+                                                   class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                            <div class="grid gap-2 sm:grid-cols-2">
+                                                <input type="url" wire:model="cvProjects.{{ $index }}.live_demo_url" placeholder="Live demo URL (optional)" aria-label="Live demo URL"
+                                                       class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                                <input type="url" wire:model="cvProjects.{{ $index }}.github_url" placeholder="GitHub repo URL (optional)" aria-label="GitHub repo URL"
+                                                       class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                            </div>
+                                        </div>
+                                    @empty
+                                        <p class="text-xs text-zinc-400">No projects yet.</p>
+                                    @endforelse
+                                </div>
+                            </div>
+
+                            {{-- Education --}}
+                            <div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <label class="block text-xs font-semibold uppercase tracking-wide text-zinc-500">Education</label>
+                                    <button type="button" wire:click="addEducation" class="rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-semibold dark:border-zinc-700">+ Add</button>
+                                </div>
+                                <div class="mt-2 space-y-2">
+                                    @forelse ($education as $index => $entry)
+                                        <div wire:key="edu-{{ $index }}" @class(['space-y-2 rounded-lg border p-3', 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900' => $entry['visible'] ?? true, 'border-dashed border-zinc-300 bg-zinc-100/60 opacity-60 dark:border-zinc-700 dark:bg-zinc-900/40' => ! ($entry['visible'] ?? true)])>
+                                            <div class="flex items-start justify-between gap-2">
+                                                <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                                                    <input type="checkbox" wire:model="education.{{ $index }}.visible" class="h-4 w-4 accent-teal-600">
+                                                    Show
+                                                </label>
+                                                <button type="button" wire:click="removeEducation({{ $index }})" aria-label="Remove education entry"
+                                                        class="shrink-0 rounded-lg border border-red-200 px-2 py-1 text-xs font-medium text-red-600 dark:border-red-900">✕</button>
+                                            </div>
+                                            <input type="text" wire:model="education.{{ $index }}.degree" placeholder="Degree" aria-label="Degree"
+                                                   class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                            <input type="text" wire:model="education.{{ $index }}.institution" placeholder="Institution" aria-label="Institution"
+                                                   class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                            <div class="grid gap-2 sm:grid-cols-3">
+                                                <input type="text" wire:model="education.{{ $index }}.location" placeholder="Location" aria-label="Location"
+                                                       class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                                <input type="text" wire:model="education.{{ $index }}.start_date" placeholder="Start date" aria-label="Start date"
+                                                       class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                                <input type="text" wire:model="education.{{ $index }}.end_date" placeholder="End date" aria-label="End date"
+                                                       class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                            </div>
+                                            <input type="text" wire:model="education.{{ $index }}.details" placeholder="Details (optional)" aria-label="Details"
+                                                   class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                        </div>
+                                    @empty
+                                        <p class="text-xs text-zinc-400">No education entries yet.</p>
+                                    @endforelse
+                                </div>
+                            </div>
+
+                            {{-- Certifications --}}
+                            <div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <label class="block text-xs font-semibold uppercase tracking-wide text-zinc-500">Certifications</label>
+                                    <button type="button" wire:click="addCertification" class="rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-semibold dark:border-zinc-700">+ Add</button>
+                                </div>
+                                <div class="mt-2 space-y-2">
+                                    @forelse ($certifications as $index => $entry)
+                                        <div wire:key="cert-{{ $index }}" @class(['space-y-2 rounded-lg border p-3', 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900' => $entry['visible'] ?? true, 'border-dashed border-zinc-300 bg-zinc-100/60 opacity-60 dark:border-zinc-700 dark:bg-zinc-900/40' => ! ($entry['visible'] ?? true)])>
+                                            <div class="flex items-start justify-between gap-2">
+                                                <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                                                    <input type="checkbox" wire:model="certifications.{{ $index }}.visible" class="h-4 w-4 accent-teal-600">
+                                                    Show
+                                                </label>
+                                                <button type="button" wire:click="removeCertification({{ $index }})" aria-label="Remove certification entry"
+                                                        class="shrink-0 rounded-lg border border-red-200 px-2 py-1 text-xs font-medium text-red-600 dark:border-red-900">✕</button>
+                                            </div>
+                                            <input type="text" wire:model="certifications.{{ $index }}.name" placeholder="Certificate name" aria-label="Certificate name"
+                                                   class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                            <div class="grid gap-2 sm:grid-cols-2">
+                                                <input type="text" wire:model="certifications.{{ $index }}.issuer" placeholder="Issuer" aria-label="Issuer"
+                                                       class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                                <input type="text" wire:model="certifications.{{ $index }}.date" placeholder="Date" aria-label="Date"
+                                                       class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                            </div>
+                                            <input type="text" wire:model="certifications.{{ $index }}.credential_id" placeholder="Credential ID or URL (optional)" aria-label="Credential ID or URL"
+                                                   class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                        </div>
+                                    @empty
+                                        <p class="text-xs text-zinc-400">No certifications yet.</p>
+                                    @endforelse
+                                </div>
+                            </div>
+
+                            {{-- Minimal ATS-safe layout options --}}
+                            <div class="rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+                                <h4 class="text-xs font-semibold uppercase tracking-wide text-zinc-500">Layout options</h4>
+
+                                <div class="mt-3">
+                                    <p class="text-xs font-medium text-zinc-600 dark:text-zinc-300">Sections</p>
+                                    <div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-2">
+                                        @foreach ($sectionToggles as $key => $label)
+                                            <label class="inline-flex cursor-pointer items-center gap-2 text-sm">
+                                                <input type="checkbox" wire:model.live="style.section_{{ $key }}" class="h-4 w-4 accent-teal-600">
+                                                <span>{{ $label }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                    <p class="mt-1 text-[11px] text-zinc-500">Hide optional sections to fit the CV onto one page.</p>
+                                </div>
+
+                                <div class="mt-3">
+                                    <p class="text-xs font-medium text-zinc-600 dark:text-zinc-300">Font density</p>
+                                    <div class="mt-1.5 inline-flex rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 text-xs dark:border-zinc-700 dark:bg-zinc-950">
+                                        @foreach ($densities as $value => $label)
+                                            <button type="button" wire:click="setStyleDensity('{{ $value }}')"
+                                                    @class([
+                                                        'rounded-md px-3 py-1.5 font-semibold transition',
+                                                        'bg-white text-teal-700 shadow-sm dark:bg-zinc-800 dark:text-teal-300' => ($style['density'] ?? 'normal') === $value,
+                                                        'text-zinc-600 hover:text-zinc-900 dark:text-zinc-300' => ($style['density'] ?? 'normal') !== $value,
+                                                    ])>
+                                                {{ $label }}
+                                            </button>
+                                        @endforeach
+                                    </div>
+                                </div>
+
+                                <div class="mt-3">
+                                    <p class="text-xs font-medium text-zinc-600 dark:text-zinc-300">Accent color</p>
+                                    <div class="mt-1.5 flex flex-wrap gap-2">
+                                        @foreach ($accents as $key => $accent)
+                                            <button type="button" wire:click="setStyleAccent('{{ $key }}')"
+                                                    title="{{ $accent['label'] }}" aria-label="Accent color {{ $accent['label'] }}"
+                                                    @class([
+                                                        'flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition',
+                                                        'border-teal-600 ring-1 ring-teal-600' => ($style['accent'] ?? 'classic') === $key,
+                                                        'border-zinc-200 hover:border-zinc-400 dark:border-zinc-700' => ($style['accent'] ?? 'classic') !== $key,
+                                                    ])>
+                                                <span class="inline-block h-3.5 w-3.5 rounded-full" style="background-color: {{ $accent['accent'] }}"></span>
+                                                <span>{{ $accent['label'] }}</span>
+                                            </button>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- Save & refresh preview (zero AI calls) --}}
+                            <div class="flex flex-wrap items-center gap-3">
+                                <button type="button" wire:click="saveAndRefreshPreview" wire:loading.attr="disabled" wire:target="saveAndRefreshPreview"
+                                        class="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-70">
+                                    <span wire:loading.remove wire:target="saveAndRefreshPreview">Save &amp; Refresh Preview</span>
+                                    <span wire:loading wire:target="saveAndRefreshPreview">Saving…</span>
+                                </button>
+                                @if ($previewUrl && $hasGenerated)
+                                    <a href="{{ $previewUrl }}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-teal-700 hover:underline dark:text-teal-300">Open preview ↗</a>
+                                @endif
+                                <p class="w-full text-[11px] text-zinc-500">Saves the CV content and layout to this application — no AI tokens used. The preview reloads instantly.</p>
+                            </div>
+                            @if ($errors->any())
+                                <p class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800 dark:bg-red-500/10 dark:text-red-200">
+                                    Please fix the highlighted fields and save again.
+                                </p>
+                            @endif
+                        </div>
                     @endif
                 </div>
 
@@ -291,6 +582,44 @@
                     <textarea wire:model="coverLetter" rows="24" placeholder="The generated cover letter / application email will appear here. You can edit it freely."
                               class="mt-2 h-[560px] w-full rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm leading-6 dark:border-zinc-800 dark:bg-zinc-950"></textarea>
                 </div>
+
+                {{-- Expand Preview modal: full A4 CV --}}
+                @if ($previewUrl && $hasGenerated)
+                    <div x-show="fullscreen" x-cloak x-transition.opacity
+                         class="fixed inset-0 z-50 flex flex-col bg-zinc-900/80 p-3 sm:p-6"
+                         role="dialog" aria-modal="true" aria-label="Expanded CV preview"
+                         @keydown.escape.window="$wire.closePreviewModal()">
+                        <div class="mx-auto flex h-full w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">
+                            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
+                                <div>
+                                    <p class="text-sm font-semibold">Full A4 CV preview</p>
+                                    <p class="text-[11px] text-zinc-500">Matches the downloaded PDF 1:1 after saving.</p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <a href="{{ $previewUrl }}" target="_blank" rel="noopener noreferrer"
+                                       class="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:border-teal-500 hover:text-teal-700 dark:border-zinc-600 dark:text-zinc-200">
+                                        Open in new tab ↗
+                                    </a>
+                                    <a href="{{ $pdfUrl }}"
+                                       class="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:border-teal-500 hover:text-teal-700 dark:border-zinc-600 dark:text-zinc-200">
+                                        Download PDF
+                                    </a>
+                                    <button type="button" wire:click="closePreviewModal"
+                                            class="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-teal-700">
+                                        Close ✕
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="min-h-0 flex-1 overflow-auto bg-zinc-100 p-3 dark:bg-zinc-950">
+                                <iframe
+                                    src="{{ $previewUrl }}"
+                                    title="Expanded CV preview"
+                                    class="mx-auto h-full min-h-[80vh] w-full max-w-[820px] bg-white shadow"
+                                ></iframe>
+                            </div>
+                        </div>
+                    </div>
+                @endif
             </div>
 
             {{-- Company summary + status --}}

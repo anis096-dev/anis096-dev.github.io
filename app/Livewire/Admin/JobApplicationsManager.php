@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Admin;
 
 use App\Models\JobApplication;
+use App\Models\Project;
 use App\Services\AiJobTailorService;
 use App\Services\LocalMatchScoreService;
 use Illuminate\Contracts\View\View;
@@ -17,6 +18,42 @@ use Livewire\Component;
 #[Layout('layouts.admin')]
 class JobApplicationsManager extends Component
 {
+    /**
+     * ATS-safe accent colour presets, keyed by accent name with the heading
+     * accent hex and the matching subtle divider colour.
+     *
+     * @var array<string, array{label: string, accent: string, border: string}>
+     */
+    public const ACCENTS = [
+        'classic' => ['label' => 'Charcoal', 'accent' => '#1f2937', 'border' => '#cbd5e1'],
+        'navy' => ['label' => 'Navy', 'accent' => '#1e3a8a', 'border' => '#bfdbfe'],
+        'teal' => ['label' => 'Teal', 'accent' => '#0f766e', 'border' => '#99f6e4'],
+        'slate' => ['label' => 'Slate', 'accent' => '#475569', 'border' => '#cbd5e1'],
+        'burgundy' => ['label' => 'Burgundy', 'accent' => '#7f1d1d', 'border' => '#fecaca'],
+    ];
+
+    /**
+     * Font density options (base font size / vertical rhythm).
+     *
+     * @var array<string, string>
+     */
+    public const DENSITY_OPTIONS = [
+        'compact' => 'Compact',
+        'normal' => 'Normal',
+        'spacious' => 'Spacious',
+    ];
+
+    /**
+     * Section toggles that can hide optional CV sections to fit one page.
+     *
+     * @var array<string, string>
+     */
+    public const SECTION_TOGGLES = [
+        'projects' => 'Projects',
+        'education' => 'Education',
+        'certifications' => 'Certifications',
+    ];
+
     public ?int $editingId = null;
 
     #[Validate(['required', 'string', 'max:255'])]
@@ -47,18 +84,78 @@ class JobApplicationsManager extends Component
     public ?string $errorMessage = null;
 
     /**
-     * Optional manual education entries persisted with the CV.
+     * "preview" (live A4 preview) or "customize" (Edit & Preview panel).
+     */
+    public string $editorTab = 'preview';
+
+    /**
+     * Cache-busting token appended to the preview iframe URL.
+     */
+    public int $previewVersion = 0;
+
+    /**
+     * Whether the full-screen A4 preview modal is open.
+     */
+    public bool $showPreviewModal = false;
+
+    /**
+     * Editable CV content pulled from generated_cv_data.
+     */
+    public string $cvHeadline = '';
+
+    public string $cvSummary = '';
+
+    /**
+     * Editable core skills (tag list).
      *
-     * @var array<int, array<string, string>>
+     * @var array<int, string>
+     */
+    public array $cvSkills = [];
+
+    public string $newSkill = '';
+
+    /**
+     * Editable professional experience entries. Each entry keeps the original
+     * role/company/location/period metadata and exposes bullets as a textarea
+     * (one bullet per line) so they can be edited directly.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    public array $cvExperiences = [];
+
+    /**
+     * Editable relevant project entries.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    public array $cvProjects = [];
+
+    /**
+     * Editable education entries.
+     *
+     * @var array<int, array<string, string|bool>>
      */
     public array $education = [];
 
     /**
-     * Optional manual certification entries persisted with the CV.
+     * Editable certification entries.
      *
-     * @var array<int, array<string, string>>
+     * @var array<int, array<string, string|bool>>
      */
     public array $certifications = [];
+
+    /**
+     * Minimal ATS-safe layout options stored inside generated_cv_data.style.
+     *
+     * @var array{section_projects: bool, section_education: bool, section_certifications: bool, density: string, accent: string}
+     */
+    public array $style = [
+        'section_projects' => true,
+        'section_education' => true,
+        'section_certifications' => true,
+        'density' => 'normal',
+        'accent' => 'classic',
+    ];
 
     /**
      * Local match result passed to the Alpine match widget.
@@ -106,13 +203,13 @@ class JobApplicationsManager extends Component
         $this->companySummary = (string) $application->company_summary;
         $this->hasGenerated = $application->hasGeneratedCv();
 
-        $cvData = is_array($application->generated_cv_data) ? $application->generated_cv_data : [];
-        $this->education = $this->normalizeEducation($cvData['education'] ?? []);
-        $this->certifications = $this->normalizeCertifications($cvData['certifications'] ?? []);
+        $this->loadCvEditorState($application);
 
         $this->successMessage = null;
         $this->errorMessage = null;
         $this->showForm = true;
+        $this->editorTab = 'preview';
+        $this->showPreviewModal = false;
         $this->refreshLocalMatch();
     }
 
@@ -124,6 +221,7 @@ class JobApplicationsManager extends Component
         $this->jobDescription = trim($this->jobDescription);
 
         $validated = $this->validate();
+        $this->validatedCvEditor();
 
         $application->fill([
             'company_name' => $validated['companyName'],
@@ -134,24 +232,198 @@ class JobApplicationsManager extends Component
             'status' => $this->status,
             'company_summary' => $this->companySummary !== '' ? $this->companySummary : null,
         ]);
+
+        $this->persistCvData($application);
+
+        $this->hasGenerated = $application->hasGeneratedCv();
+        $this->previewVersion++;
+        $this->successMessage = 'Application saved successfully.';
+        $this->errorMessage = null;
+    }
+
+    /**
+     * Persist the CV edits and layout options without calling any AI service,
+     * then force the preview iframe to reload. This is the "Save & Refresh
+     * Preview" action of the Edit & Preview panel.
+     */
+    public function saveAndRefreshPreview(): void
+    {
+        if (! $this->editingId) {
+            return;
+        }
+
+        $application = JobApplication::findOrFail($this->editingId);
+        $this->authorize('update', $application);
+
+        $this->validatedCvEditor();
+
+        $this->persistCvData($application);
+
+        $this->hasGenerated = $application->hasGeneratedCv();
+        $this->previewVersion++;
+        $this->successMessage = 'CV saved and preview refreshed.';
+        $this->errorMessage = null;
+    }
+
+    /**
+     * Merge the editable CV content and layout style into generated_cv_data while
+     * preserving any extra keys already stored on the application.
+     */
+    private function persistCvData(JobApplication $application): void
+    {
+        $existing = is_array($application->generated_cv_data) ? $application->generated_cv_data : [];
         $education = $this->normalizeEducation($this->education);
         $certifications = $this->normalizeCertifications($this->certifications);
-        $existing = is_array($application->generated_cv_data) ? $application->generated_cv_data : [];
 
-        // Preserve the full generated CV payload across saves so education,
-        // certifications and template switches always stay intact.
         $application->generated_cv_data = array_merge($existing, [
+            'headline' => trim($this->cvHeadline),
+            'summary' => trim($this->cvSummary),
+            'matched_skills' => $this->normalizeStringList($this->cvSkills),
+            'tailored_experiences' => $this->serializeExperiences(),
+            'relevant_projects' => $this->serializeProjects(),
             'education' => $education,
             'certifications' => $certifications,
+            'style' => $this->normalizeStyle($this->style),
         ]);
 
         $application->save();
 
-        $this->editingId = $application->id;
-        $this->education = $education;
-        $this->certifications = $certifications;
-        $this->successMessage = 'Application saved successfully.';
-        $this->errorMessage = null;
+        if ($this->editingId === null) {
+            $this->editingId = $application->id;
+        }
+
+        $this->education = $this->withEducationVisibility($education);
+        $this->certifications = $this->withCertificationVisibility($certifications);
+        $this->style = $this->normalizeStyle($this->style);
+    }
+
+    public function updatedSelectedTemplate(string $value): void
+    {
+        $this->switchTemplate($value);
+    }
+
+    public function switchTemplate(string $template): void
+    {
+        if (array_key_exists($template, JobApplication::TEMPLATES)) {
+            $this->selectedTemplate = $template;
+        }
+
+        // Persist the template on the currently-loaded application so the live
+        // preview iframe and PDF download immediately reflect the new selection.
+        if ($this->editingId) {
+            $application = JobApplication::find($this->editingId);
+
+            if ($application) {
+                $this->authorize('update', $application);
+                $application->update(['selected_template' => $this->selectedTemplate]);
+            }
+        }
+
+        $this->previewVersion++;
+    }
+
+    public function updatedStyle(): void
+    {
+        $this->style = $this->normalizeStyle($this->style);
+    }
+
+    public function setStyleDensity(string $density): void
+    {
+        if (array_key_exists($density, self::DENSITY_OPTIONS)) {
+            $this->style['density'] = $density;
+        }
+    }
+
+    public function setStyleAccent(string $accent): void
+    {
+        if (array_key_exists($accent, self::ACCENTS)) {
+            $this->style['accent'] = $accent;
+        }
+    }
+
+    public function addSkill(): void
+    {
+        $skill = trim($this->newSkill);
+
+        if ($skill === '') {
+            return;
+        }
+
+        if (! in_array($skill, $this->cvSkills, true)) {
+            $this->cvSkills[] = $skill;
+        }
+
+        $this->newSkill = '';
+    }
+
+    public function removeSkill(int $index): void
+    {
+        unset($this->cvSkills[$index]);
+        $this->cvSkills = array_values($this->cvSkills);
+    }
+
+    public function addExperience(): void
+    {
+        $this->cvExperiences[] = [
+            'role' => '',
+            'company' => '',
+            'location' => '',
+            'period' => '',
+            'bullets' => '',
+            'visible' => true,
+        ];
+    }
+
+    public function removeExperience(int $index): void
+    {
+        unset($this->cvExperiences[$index]);
+        $this->cvExperiences = array_values($this->cvExperiences);
+    }
+
+    public function addExperienceBullet(int $index): void
+    {
+        if (! isset($this->cvExperiences[$index])) {
+            return;
+        }
+
+        $bullets = $this->splitBullets((string) ($this->cvExperiences[$index]['bullets'] ?? ''));
+        $bullets[] = '';
+        $this->cvExperiences[$index]['bullets'] = implode("\n", $bullets);
+    }
+
+    public function removeExperienceBullet(int $index, int $bulletIndex): void
+    {
+        if (! isset($this->cvExperiences[$index])) {
+            return;
+        }
+
+        $bullets = $this->splitBullets((string) ($this->cvExperiences[$index]['bullets'] ?? ''));
+        unset($bullets[$bulletIndex]);
+        $this->cvExperiences[$index]['bullets'] = implode("\n", array_values($bullets));
+    }
+
+    public function toggleExperience(int $index): void
+    {
+        if (! isset($this->cvExperiences[$index])) {
+            return;
+        }
+
+        $this->cvExperiences[$index]['visible'] = ! (bool) ($this->cvExperiences[$index]['visible'] ?? true);
+    }
+
+    public function removeProject(int $index): void
+    {
+        unset($this->cvProjects[$index]);
+        $this->cvProjects = array_values($this->cvProjects);
+    }
+
+    public function toggleProject(int $index): void
+    {
+        if (! isset($this->cvProjects[$index])) {
+            return;
+        }
+
+        $this->cvProjects[$index]['visible'] = ! (bool) ($this->cvProjects[$index]['visible'] ?? true);
     }
 
     public function addEducation(): void
@@ -163,6 +435,7 @@ class JobApplicationsManager extends Component
             'start_date' => '',
             'end_date' => '',
             'details' => '',
+            'visible' => true,
         ];
     }
 
@@ -172,6 +445,15 @@ class JobApplicationsManager extends Component
         $this->education = array_values($this->education);
     }
 
+    public function toggleEducation(int $index): void
+    {
+        if (! isset($this->education[$index])) {
+            return;
+        }
+
+        $this->education[$index]['visible'] = ! filter_var($this->education[$index]['visible'] ?? true, FILTER_VALIDATE_BOOLEAN);
+    }
+
     public function addCertification(): void
     {
         $this->certifications[] = [
@@ -179,6 +461,7 @@ class JobApplicationsManager extends Component
             'issuer' => '',
             'date' => '',
             'credential_id' => '',
+            'visible' => true,
         ];
     }
 
@@ -186,6 +469,25 @@ class JobApplicationsManager extends Component
     {
         unset($this->certifications[$index]);
         $this->certifications = array_values($this->certifications);
+    }
+
+    public function toggleCertification(int $index): void
+    {
+        if (! isset($this->certifications[$index])) {
+            return;
+        }
+
+        $this->certifications[$index]['visible'] = ! filter_var($this->certifications[$index]['visible'] ?? true, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    public function openPreviewModal(): void
+    {
+        $this->showPreviewModal = true;
+    }
+
+    public function closePreviewModal(): void
+    {
+        $this->showPreviewModal = false;
     }
 
     /**
@@ -199,11 +501,11 @@ class JobApplicationsManager extends Component
         }
 
         if ($this->education === []) {
-            $this->education = $this->normalizeEducation($tailorService->sourceEducation());
+            $this->education = $this->withEducationVisibility($this->normalizeEducation($tailorService->sourceEducation()));
         }
 
         if ($this->certifications === []) {
-            $this->certifications = $this->normalizeCertifications($tailorService->sourceCertifications());
+            $this->certifications = $this->withCertificationVisibility($this->normalizeCertifications($tailorService->sourceCertifications()));
         }
     }
 
@@ -245,7 +547,7 @@ class JobApplicationsManager extends Component
             'name',
         );
 
-        $cvData = [
+        $this->loadCvEditorStateFromData([
             'headline' => $result['headline'] ?? '',
             'summary' => $result['summary'] ?? '',
             'matched_skills' => $this->normalizeStringList($result['matched_skills'] ?? []),
@@ -253,6 +555,18 @@ class JobApplicationsManager extends Component
             'relevant_projects' => $result['relevant_projects'] ?? [],
             'education' => $education,
             'certifications' => $certifications,
+            'style' => $this->normalizeStyle($this->style),
+        ]);
+
+        $cvData = [
+            'headline' => trim($this->cvHeadline),
+            'summary' => trim($this->cvSummary),
+            'matched_skills' => $this->cvSkills,
+            'tailored_experiences' => $this->serializeExperiences(),
+            'relevant_projects' => $this->serializeProjects(),
+            'education' => $education,
+            'certifications' => $certifications,
+            'style' => $this->normalizeStyle($this->style),
         ];
 
         $application->fill([
@@ -271,8 +585,8 @@ class JobApplicationsManager extends Component
         $this->coverLetter = (string) ($result['cover_letter'] ?? '');
         $this->companySummary = (string) ($result['company_summary'] ?? '');
         $this->hasGenerated = true;
-        $this->education = $education;
-        $this->certifications = $certifications;
+        $this->loadCvEditorState($application);
+        $this->previewVersion++;
         $this->successMessage = 'Tailored CV and cover letter generated.';
     }
 
@@ -289,29 +603,6 @@ class JobApplicationsManager extends Component
 
         if ($this->editingId === $id) {
             $this->status = $status;
-        }
-    }
-
-    public function updatedSelectedTemplate(string $value): void
-    {
-        $this->switchTemplate($value);
-    }
-
-    public function switchTemplate(string $template): void
-    {
-        if (array_key_exists($template, JobApplication::TEMPLATES)) {
-            $this->selectedTemplate = $template;
-        }
-
-        // Persist the template on the currently-loaded application so the live
-        // preview iframe and PDF download immediately reflect the new selection.
-        if ($this->editingId) {
-            $application = JobApplication::find($this->editingId);
-
-            if ($application) {
-                $this->authorize('update', $application);
-                $application->update(['selected_template' => $this->selectedTemplate]);
-            }
         }
     }
 
@@ -343,18 +634,126 @@ class JobApplicationsManager extends Component
         $this->matchResult = app(LocalMatchScoreService::class)->score($this->jobDescription);
     }
 
+    /**
+     * Load every editable CV field of the given application into the editor.
+     */
+    private function loadCvEditorState(JobApplication $application): void
+    {
+        $this->loadCvEditorStateFromData(is_array($application->generated_cv_data) ? $application->generated_cv_data : []);
+    }
+
+    /**
+     * @param  array<string, mixed>  $cvData
+     */
+    private function loadCvEditorStateFromData(array $cvData): void
+    {
+        $this->cvHeadline = trim((string) ($cvData['headline'] ?? ''));
+        $this->cvSummary = trim((string) ($cvData['summary'] ?? ''));
+        $this->cvSkills = $this->normalizeStringList($cvData['matched_skills'] ?? []);
+        $this->newSkill = '';
+        $this->cvExperiences = $this->normalizeExperiences($cvData['tailored_experiences'] ?? []);
+        $this->cvProjects = $this->normalizeProjects($cvData['relevant_projects'] ?? []);
+        $this->education = $this->withEducationVisibility($this->normalizeEducation($cvData['education'] ?? []));
+        $this->certifications = $this->withCertificationVisibility($this->normalizeCertifications($cvData['certifications'] ?? []));
+        $this->style = $this->normalizeStyle(is_array($cvData['style'] ?? null) ? $cvData['style'] : []);
+    }
+
     private function resetForm(): void
     {
         $this->reset([
             'editingId', 'companyName', 'jobTitle', 'jobDescription', 'selectedTemplate',
             'coverLetter', 'status', 'companySummary', 'hasGenerated', 'successMessage', 'errorMessage',
-            'education', 'certifications',
+            'cvHeadline', 'cvSummary', 'cvSkills', 'newSkill', 'cvExperiences', 'cvProjects',
+            'editorTab', 'showPreviewModal',
         ]);
+        $this->education = [];
+        $this->certifications = [];
+        $this->style = $this->defaultStyle();
         $this->selectedTemplate = 'ats-classic';
         $this->status = 'saved';
         $this->showForm = false;
         $this->resetValidation();
         $this->refreshLocalMatch();
+    }
+
+    /**
+     * Validate the CV editor inputs (zero AI calls).
+     */
+    private function validatedCvEditor(): void
+    {
+        $this->validate([
+            'cvHeadline' => ['nullable', 'string', 'max:255'],
+            'cvSummary' => ['nullable', 'string', 'max:5000'],
+            'cvSkills' => ['array'],
+            'cvSkills.*' => ['nullable', 'string', 'max:120'],
+            'cvExperiences' => ['array'],
+            'cvExperiences.*.role' => ['nullable', 'string', 'max:255'],
+            'cvExperiences.*.company' => ['nullable', 'string', 'max:255'],
+            'cvExperiences.*.location' => ['nullable', 'string', 'max:255'],
+            'cvExperiences.*.period' => ['nullable', 'string', 'max:255'],
+            'cvExperiences.*.bullets' => ['nullable', 'string'],
+            'cvExperiences.*.visible' => ['boolean'],
+            'cvProjects' => ['array'],
+            'cvProjects.*.title' => ['nullable', 'string', 'max:255'],
+            'cvProjects.*.summary' => ['nullable', 'string', 'max:2000'],
+            'cvProjects.*.tech_stack' => ['nullable', 'string', 'max:500'],
+            'cvProjects.*.live_demo_url' => ['nullable', 'string', 'max:500'],
+            'cvProjects.*.github_url' => ['nullable', 'string', 'max:500'],
+            'cvProjects.*.visible' => ['boolean'],
+            'education' => ['array'],
+            'education.*.degree' => ['nullable', 'string', 'max:255'],
+            'education.*.institution' => ['nullable', 'string', 'max:255'],
+            'education.*.location' => ['nullable', 'string', 'max:255'],
+            'education.*.start_date' => ['nullable', 'string', 'max:60'],
+            'education.*.end_date' => ['nullable', 'string', 'max:60'],
+            'education.*.details' => ['nullable', 'string', 'max:2000'],
+            'education.*.visible' => ['boolean'],
+            'certifications' => ['array'],
+            'certifications.*.name' => ['nullable', 'string', 'max:255'],
+            'certifications.*.issuer' => ['nullable', 'string', 'max:255'],
+            'certifications.*.date' => ['nullable', 'string', 'max:60'],
+            'certifications.*.credential_id' => ['nullable', 'string', 'max:500'],
+            'certifications.*.visible' => ['boolean'],
+            'style.section_projects' => ['boolean'],
+            'style.section_education' => ['boolean'],
+            'style.section_certifications' => ['boolean'],
+            'style.density' => ['in:'.implode(',', array_keys(self::DENSITY_OPTIONS))],
+            'style.accent' => ['in:'.implode(',', array_keys(self::ACCENTS))],
+        ]);
+    }
+
+    /**
+     * @return array{section_projects: bool, section_education: bool, section_certifications: bool, density: string, accent: string}
+     */
+    private function defaultStyle(): array
+    {
+        return [
+            'section_projects' => true,
+            'section_education' => true,
+            'section_certifications' => true,
+            'density' => 'normal',
+            'accent' => 'classic',
+        ];
+    }
+
+    /**
+     * Normalize style options so older saved CVs keep rendering identically.
+     *
+     * @param  array<string, mixed>  $style
+     * @return array{section_projects: bool, section_education: bool, section_certifications: bool, density: string, accent: string}
+     */
+    private function normalizeStyle(array $style): array
+    {
+        $density = (string) ($style['density'] ?? 'normal');
+        $accent = (string) ($style['accent'] ?? 'classic');
+
+        return [
+            'section_projects' => filter_var($style['section_projects'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            'section_education' => filter_var($style['section_education'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            'section_certifications' => filter_var($style['section_certifications'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            'density' => array_key_exists($density, self::DENSITY_OPTIONS) ? $density : 'normal',
+            'accent' => array_key_exists($accent, self::ACCENTS) ? $accent : 'classic',
+        ];
     }
 
     /**
@@ -376,6 +775,202 @@ class JobApplicationsManager extends Component
         }
 
         return array_values(array_unique($normalized));
+    }
+
+    /**
+     * Normalize experience entries for the editor.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function normalizeExperiences(mixed $entries): array
+    {
+        if (! is_array($entries)) {
+            return [];
+        }
+
+        $normalized = [];
+
+        foreach ($entries as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $role = trim((string) ($entry['role'] ?? ''));
+            $company = trim((string) ($entry['company'] ?? ''));
+
+            if ($role === '' && $company === '') {
+                continue;
+            }
+
+            $normalized[] = [
+                'role' => $role,
+                'company' => $company,
+                'location' => trim((string) ($entry['location'] ?? '')),
+                'period' => trim((string) ($entry['period'] ?? '')),
+                'bullets' => implode("\n", $this->normalizeBullets($entry['bullets'] ?? [])),
+                'visible' => filter_var($entry['visible'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            ];
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Convert editor experience rows back into the persisted CV shape.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function serializeExperiences(): array
+    {
+        $serialized = [];
+
+        foreach ($this->cvExperiences as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $role = trim((string) ($entry['role'] ?? ''));
+            $company = trim((string) ($entry['company'] ?? ''));
+
+            if ($role === '' && $company === '') {
+                continue;
+            }
+
+            $serialized[] = [
+                'role' => $role,
+                'company' => $company,
+                'location' => trim((string) ($entry['location'] ?? '')),
+                'period' => trim((string) ($entry['period'] ?? '')),
+                'bullets' => $this->splitBullets((string) ($entry['bullets'] ?? '')),
+                'visible' => filter_var($entry['visible'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            ];
+        }
+
+        return $serialized;
+    }
+
+    /**
+     * `$entry['bullets']` is a newline-separated string in the editor but a
+     * plain list when stored, so accept both.
+     *
+     * @return array<int, string>
+     */
+    private function splitBullets(string $value): array
+    {
+        return $this->normalizeBullets(preg_split('/\r\n|\r|\n/', $value) ?: []);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function normalizeBullets(mixed $bullets): array
+    {
+        if (is_string($bullets)) {
+            $bullets = preg_split('/\r\n|\r|\n/', $bullets) ?: [];
+        }
+
+        if (! is_array($bullets)) {
+            return [];
+        }
+
+        $normalized = [];
+        foreach ($bullets as $bullet) {
+            if (! is_scalar($bullet)) {
+                continue;
+            }
+
+            $text = trim(str_replace(["\r\n", "\r", "\n"], ' ', (string) $bullet));
+
+            if ($text !== '') {
+                $normalized[] = $text;
+            }
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Normalize project entries for the editor, resolving the live demo and
+     * GitHub URLs from the Project model when the stored CV lacks them.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function normalizeProjects(mixed $entries): array
+    {
+        if (! is_array($entries)) {
+            return [];
+        }
+
+        /** @var array<string, Project> $projectsByTitle */
+        $projectsByTitle = Project::query()->get()
+            ->keyBy(fn (Project $project): string => mb_strtolower(trim((string) $project->title)));
+
+        $normalized = [];
+
+        foreach ($entries as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $title = trim((string) ($entry['title'] ?? ''));
+
+            if ($title === '') {
+                continue;
+            }
+
+            $project = $projectsByTitle->get(mb_strtolower($title));
+
+            $liveDemo = trim((string) ($entry['live_demo_url'] ?? ''));
+            $github = trim((string) ($entry['github_url'] ?? ''));
+
+            $normalized[] = [
+                'title' => $title,
+                'summary' => trim((string) ($entry['summary'] ?? '')),
+                'tech_stack' => implode(', ', $this->normalizeStringList($entry['tech_stack'] ?? [])),
+                'live_demo_url' => $liveDemo !== '' ? $liveDemo : trim((string) ($project?->live_demo_url ?? '')),
+                'github_url' => $github !== '' ? $github : trim((string) ($project?->github_url ?? '')),
+                'visible' => filter_var($entry['visible'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            ];
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Convert editor project rows back into the persisted CV shape.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function serializeProjects(): array
+    {
+        $serialized = [];
+
+        foreach ($this->cvProjects as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $title = trim((string) ($entry['title'] ?? ''));
+
+            if ($title === '') {
+                continue;
+            }
+
+            $techStack = is_array($entry['tech_stack'] ?? null)
+                ? $entry['tech_stack']
+                : explode(',', (string) ($entry['tech_stack'] ?? ''));
+
+            $serialized[] = [
+                'title' => $title,
+                'summary' => trim((string) ($entry['summary'] ?? '')),
+                'tech_stack' => $this->normalizeStringList($techStack),
+                'live_demo_url' => trim((string) ($entry['live_demo_url'] ?? '')),
+                'github_url' => trim((string) ($entry['github_url'] ?? '')),
+                'visible' => filter_var($entry['visible'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            ];
+        }
+
+        return $serialized;
     }
 
     /**
@@ -415,6 +1010,17 @@ class JobApplicationsManager extends Component
     }
 
     /**
+     * @param  array<int, array<string, string>>  $entries
+     * @return array<int, array<string, string|bool>>
+     */
+    private function withEducationVisibility(array $entries): array
+    {
+        return array_map(static fn (array $entry): array => array_merge($entry, [
+            'visible' => (bool) ($entry['visible'] ?? true),
+        ]), $entries);
+    }
+
+    /**
      * @return array<int, array<string, string>>
      */
     private function normalizeCertifications(mixed $entries): array
@@ -448,6 +1054,17 @@ class JobApplicationsManager extends Component
         }
 
         return $normalized;
+    }
+
+    /**
+     * @param  array<int, array<string, string>>  $entries
+     * @return array<int, array<string, string|bool>>
+     */
+    private function withCertificationVisibility(array $entries): array
+    {
+        return array_map(static fn (array $entry): array => array_merge($entry, [
+            'visible' => (bool) ($entry['visible'] ?? true),
+        ]), $entries);
     }
 
     /**
@@ -487,12 +1104,21 @@ class JobApplicationsManager extends Component
             'applications' => $applications,
             'templates' => JobApplication::TEMPLATES,
             'statuses' => JobApplication::STATUSES,
+            'accents' => self::ACCENTS,
+            'densities' => self::DENSITY_OPTIONS,
+            'sectionToggles' => self::SECTION_TOGGLES,
             'previewApplication' => $currentApplication,
             'previewUrl' => $currentApplication
-                ? route('admin.job-applications.preview', $currentApplication)
+                ? route('admin.job-applications.preview', [
+                    'jobApplication' => $currentApplication,
+                    'v' => $this->previewVersion,
+                ])
                 : null,
             'pdfUrl' => $currentApplication
-                ? route('admin.job-applications.pdf', $currentApplication)
+                ? route('admin.job-applications.pdf', [
+                    'jobApplication' => $currentApplication,
+                    'v' => $this->previewVersion,
+                ])
                 : null,
         ]);
     }
