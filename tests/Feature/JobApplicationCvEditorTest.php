@@ -7,6 +7,7 @@ use App\Models\JobApplication;
 use App\Models\Profile;
 use App\Models\Project;
 use App\Services\AiJobTailorService;
+use App\Services\CvStyleService;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
@@ -181,7 +182,7 @@ it('renders legacy saved CVs without a style key identically to the original tem
 
     expect($html)
         ->toContain('#0f766e')
-        ->toContain('font-size: 11px')
+        ->toContain('font-size: 9.5pt')
         ->toContain('Relevant Projects')
         ->toContain('Certifications');
 });
@@ -201,8 +202,10 @@ it('renders the Customize CV tab controls and editor actions', function () {
         ->assertSee('Relevant Projects')
         ->assertSee('Layout options')
         ->assertSee('Save &amp; Refresh Preview', false)
-        ->assertSee('Font density')
+        ->assertSee('Quick presets')
         ->assertSee('Accent color')
+        ->assertSee('Reset to Template Defaults')
+        ->assertSee('Fit to 1 Page')
         ->call('addSkill')
         ->set('newSkill', 'Docker')
         ->call('addSkill')
@@ -250,4 +253,243 @@ it('does not call the AI service when saving CV edits through the main save acti
 
     expect(app(AiJobTailorService::class))->toBeInstanceOf(AiJobTailorService::class);
     Http::assertNothingSent();
+});
+
+it('persists fine-grained numeric layout controls inside generated_cv_data.style', function () {
+    Http::fake();
+
+    $this->actingAs(adminUser());
+
+    $application = createJobApplicationForCvTest();
+
+    Livewire::test(JobApplicationsManager::class)
+        ->call('edit', $application->id)
+        ->set('style.body_font_size', 8.5)
+        ->set('style.name_size', 22.0)
+        ->set('style.line_height', 1.2)
+        ->set('style.margin_top', 8.0)
+        ->set('style.margin_left', 10.5)
+        ->set('style.header_gap', 6.0)
+        ->set('style.section_gap', 4.5)
+        ->set('style.entry_gap', 3.0)
+        ->set('style.bullet_gap', 0.5)
+        ->set('style.bullet_indent', 14.0)
+        ->set('style.font_family', 'helvetica')
+        ->call('saveAndRefreshPreview')
+        ->assertHasNoErrors();
+
+    $style = $application->refresh()->generated_cv_data['style'];
+
+    expect($style['body_font_size'])->toEqual(8.5)
+        ->and($style['name_size'])->toEqual(22.0)
+        ->and($style['line_height'])->toEqual(1.2)
+        ->and($style['margin_top'])->toEqual(8.0)
+        ->and($style['margin_left'])->toEqual(10.5)
+        ->and($style['header_gap'])->toEqual(6.0)
+        ->and($style['section_gap'])->toEqual(4.5)
+        ->and($style['entry_gap'])->toEqual(3.0)
+        ->and($style['bullet_gap'])->toEqual(0.5)
+        ->and($style['bullet_indent'])->toEqual(14.0)
+        ->and($style['font_family'])->toBe('helvetica');
+
+    Http::assertNothingSent();
+
+    $html = $this->get(route('admin.job-applications.preview', $application))->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('font-size: 8.5pt')
+        ->toContain('line-height: 1.2')
+        ->toContain('margin: 8mm 14mm 12mm 10.5mm')
+        ->toContain('Helvetica, Arial, sans-serif');
+});
+
+it('clamps out-of-range numeric style values to their allowed bounds', function () {
+    $this->actingAs(adminUser());
+
+    $application = createJobApplicationForCvTest();
+
+    Livewire::test(JobApplicationsManager::class)
+        ->call('edit', $application->id)
+        ->set('style.body_font_size', 50)
+        ->set('style.margin_left', 1)
+        ->set('style.line_height', 9)
+        ->assertSet('style.body_font_size', 13.0)
+        ->assertSet('style.margin_left', 4.0)
+        ->assertSet('style.line_height', 1.7);
+});
+
+it('reports the live DomPDF page count badge in the editor and preview modal', function () {
+    $this->actingAs(adminUser());
+
+    $application = createJobApplicationForCvTest();
+
+    $component = Livewire::test(JobApplicationsManager::class)
+        ->call('edit', $application->id)
+        ->assertSet('pdfPageCount', 1)
+        ->assertSee('PDF: 1 page');
+
+    $component->call('openPreviewModal')
+        ->assertSet('showPreviewModal', true)
+        ->assertSee('PDF: 1 page');
+});
+
+it('tightens the layout until DomPDF renders exactly one page with fitToOnePage', function () {
+    Http::fake();
+
+    $this->actingAs(adminUser());
+
+    $application = createJobApplicationForCvTest();
+
+    $data = $application->generated_cv_data;
+    $data['summary'] = str_repeat('Backend engineer focused on health IT and secure APIs. ', 4);
+    $data['tailored_experiences'] = [];
+    for ($i = 1; $i <= 6; $i++) {
+        $data['tailored_experiences'][] = [
+            'role' => "Role {$i}",
+            'company' => "Company {$i}",
+            'location' => 'Tunis',
+            'period' => '2020 – 2022',
+            'bullets' => [
+                'Led delivery of a high-traffic health platform, improving reliability.',
+                'Cut response latency by 30% through query optimisation and caching.',
+                'Mentored junior developers and reviewed pull requests weekly.',
+            ],
+        ];
+    }
+    $application->generated_cv_data = $data;
+    $application->save();
+
+    $component = Livewire::test(JobApplicationsManager::class)->call('edit', $application->id);
+
+    expect($component->get('pdfPageCount'))->toBeGreaterThan(1);
+
+    $component->call('fitToOnePage')->assertHasNoErrors();
+
+    expect($component->get('pdfPageCount'))->toBe(1)
+        ->and($component->get('fitWarning'))->toBeFalse();
+
+    // The tightened numbers are written back into the editor inputs at the
+    // readable minimums or above.
+    $style = $component->get('style');
+    expect($style['body_font_size'])->toBeGreaterThanOrEqual(7.5)
+        ->and($style['margin_top'])->toBeGreaterThanOrEqual(6.0)
+        ->and($style['margin_left'])->toBeGreaterThanOrEqual(6.0);
+
+    // And persisted so the download PDF matches the reported page count.
+    $service = app(CvStyleService::class);
+    expect($service->domPdfPageCount($application->refresh()))->toBe(1);
+
+    Http::assertNothingSent();
+});
+
+it('flags a clear warning when fitToOnePage cannot fit the content at minimum sizes', function () {
+    $this->actingAs(adminUser());
+
+    $application = createJobApplicationForCvTest();
+
+    $data = $application->generated_cv_data;
+    $data['tailored_experiences'] = [];
+    for ($i = 1; $i <= 20; $i++) {
+        $data['tailored_experiences'][] = [
+            'role' => "Role {$i}",
+            'company' => "Company {$i}",
+            'location' => 'Tunis',
+            'period' => '2020 – 2022',
+            'bullets' => [
+                'Led delivery of a high-traffic health platform, improving reliability and throughput.',
+                'Cut response latency by 30% through query optimisation, indexing and caching layers.',
+                'Mentored junior developers and reviewed pull requests weekly across the team.',
+            ],
+        ];
+    }
+    $application->generated_cv_data = $data;
+    $application->save();
+
+    $component = Livewire::test(JobApplicationsManager::class)
+        ->call('edit', $application->id)
+        ->call('fitToOnePage');
+
+    expect($component->get('pdfPageCount'))->toBeGreaterThan(1)
+        ->and($component->get('fitWarning'))->toBeTrue()
+        ->and($component->get('style')['body_font_size'])->toBe(7.5);
+
+    $component->assertSee('Still more than 1 page at the minimum readable size');
+});
+
+it('resets all layout values back to the template defaults', function () {
+    $this->actingAs(adminUser());
+
+    $application = createJobApplicationForCvTest();
+
+    $component = Livewire::test(JobApplicationsManager::class)
+        ->call('edit', $application->id)
+        ->set('style.body_font_size', 11.0)
+        ->set('style.margin_top', 20.0)
+        ->set('style.accent', 'burgundy')
+        ->call('resetStyleToTemplateDefaults')
+        ->assertHasNoErrors();
+
+    $style = $component->get('style');
+
+    expect($style['body_font_size'])->toBe(9.5)
+        ->and($style['margin_top'])->toBe(12.0)
+        ->and($style['accent'])->toBe('classic')
+        ->and($style['font_family'])->toBe('times');
+});
+
+it('renders physical-unit A4 templates with a preview-only page guide in all three templates', function () {
+    $this->actingAs(adminUser());
+
+    $application = createJobApplicationForCvTest();
+
+    foreach (array_keys(JobApplication::TEMPLATES) as $template) {
+        $application->update(['selected_template' => $template]);
+
+        $preview = $this->get(route('admin.job-applications.preview', $application))
+            ->assertOk()
+            ->getContent();
+
+        // Preview-only guide is present in HTML preview.
+        expect($preview)
+            ->toContain('size: A4 portrait')
+            ->toContain('cv-preview-sheet')
+            ->toContain('cv-page-guide')
+            ->toContain('Page 1 ends')
+            ->toContain('Page 2 starts')
+            ->not->toContain('overflow: hidden');
+
+        // DomPDF export never contains the preview guide or script.
+        $html = view($application->templateView(), [
+            'application' => $application->refresh(),
+            'profile' => Profile::query()->first(),
+            'cv' => $application->cvData(),
+            'preview' => false,
+        ])->render();
+
+        expect($html)
+            ->toContain('size: A4 portrait')
+            ->toContain('body {')
+            ->not->toContain('cv-page-guide')
+            ->not->toContain('renderGuides')
+            ->not->toMatch('/\d+px/');
+    }
+});
+
+it('keeps page-break-inside avoid off whole experience and project sections', function () {
+    $this->actingAs(adminUser());
+
+    $application = createJobApplicationForCvTest();
+
+    $html = view($application->templateView(), [
+        'application' => $application,
+        'profile' => Profile::query()->first(),
+        'cv' => $application->cvData(),
+        'preview' => false,
+    ])->render();
+
+    // Sections must never carry the keep-together class.
+    expect($html)
+        ->not->toContain('<section class="cv-section cv-keep">')
+        ->toContain('page-break-inside: avoid')
+        ->toContain('page-break-after: avoid');
 });

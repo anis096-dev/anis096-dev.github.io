@@ -16,6 +16,7 @@
 @include('cv-templates.partials.document', [
     'accent' => $preset['accent'],
     'borderColor' => $preset['border'],
-    'font' => "'Georgia', 'Times New Roman', serif",
+    'font' => "'Times New Roman', Times, serif",
     'variant' => 'classic',
+    'templateKey' => 'ats-classic',
 ])

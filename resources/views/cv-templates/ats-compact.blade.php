@@ -16,6 +16,7 @@
 @include('cv-templates.partials.document', [
     'accent' => $preset['accent'],
     'borderColor' => $preset['border'],
-    'font' => "'Inter', 'Helvetica Neue', Arial, sans-serif",
+    'font' => "'DejaVu Sans', sans-serif",
     'variant' => 'compact',
+    'templateKey' => 'ats-compact',
 ])

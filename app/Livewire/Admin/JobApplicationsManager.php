@@ -7,6 +7,7 @@ namespace App\Livewire\Admin;
 use App\Models\JobApplication;
 use App\Models\Project;
 use App\Services\AiJobTailorService;
+use App\Services\CvStyleService;
 use App\Services\LocalMatchScoreService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -99,6 +100,17 @@ class JobApplicationsManager extends Component
     public bool $showPreviewModal = false;
 
     /**
+     * Exact page count reported by DomPDF for the current saved layout.
+     */
+    public ?int $pdfPageCount = null;
+
+    /**
+     * True when "Fit to 1 Page" could not reach a single page at the readable
+     * minimum sizes (content must be trimmed or a section hidden).
+     */
+    public bool $fitWarning = false;
+
+    /**
      * Editable CV content pulled from generated_cv_data.
      */
     public string $cvHeadline = '';
@@ -147,7 +159,7 @@ class JobApplicationsManager extends Component
     /**
      * Minimal ATS-safe layout options stored inside generated_cv_data.style.
      *
-     * @var array{section_projects: bool, section_education: bool, section_certifications: bool, density: string, accent: string}
+     * @var array<string, mixed>
      */
     public array $style = [
         'section_projects' => true,
@@ -155,6 +167,21 @@ class JobApplicationsManager extends Component
         'section_certifications' => true,
         'density' => 'normal',
         'accent' => 'classic',
+        'font_family' => 'times',
+        'body_font_size' => 9.5,
+        'name_size' => 18.0,
+        'title_size' => 9.5,
+        'section_title_size' => 9.0,
+        'line_height' => 1.35,
+        'margin_top' => 12.0,
+        'margin_bottom' => 12.0,
+        'margin_left' => 14.0,
+        'margin_right' => 14.0,
+        'header_gap' => 10.5,
+        'section_gap' => 10.5,
+        'entry_gap' => 7.5,
+        'bullet_gap' => 1.5,
+        'bullet_indent' => 12.0,
     ];
 
     /**
@@ -207,10 +234,12 @@ class JobApplicationsManager extends Component
 
         $this->successMessage = null;
         $this->errorMessage = null;
+        $this->fitWarning = false;
         $this->showForm = true;
         $this->editorTab = 'preview';
         $this->showPreviewModal = false;
         $this->refreshLocalMatch();
+        $this->refreshPdfPageCount();
     }
 
     public function save(): void
@@ -239,6 +268,7 @@ class JobApplicationsManager extends Component
         $this->previewVersion++;
         $this->successMessage = 'Application saved successfully.';
         $this->errorMessage = null;
+        $this->refreshPdfPageCount();
     }
 
     /**
@@ -261,6 +291,8 @@ class JobApplicationsManager extends Component
 
         $this->hasGenerated = $application->hasGeneratedCv();
         $this->previewVersion++;
+        $this->refreshPdfPageCount();
+        $this->fitWarning = false;
         $this->successMessage = 'CV saved and preview refreshed.';
         $this->errorMessage = null;
     }
@@ -274,6 +306,7 @@ class JobApplicationsManager extends Component
         $existing = is_array($application->generated_cv_data) ? $application->generated_cv_data : [];
         $education = $this->normalizeEducation($this->education);
         $certifications = $this->normalizeCertifications($this->certifications);
+        $normalizedStyle = $this->normalizeStyle($this->style);
 
         $application->generated_cv_data = array_merge($existing, [
             'headline' => trim($this->cvHeadline),
@@ -283,7 +316,7 @@ class JobApplicationsManager extends Component
             'relevant_projects' => $this->serializeProjects(),
             'education' => $education,
             'certifications' => $certifications,
-            'style' => $this->normalizeStyle($this->style),
+            'style' => $normalizedStyle,
         ]);
 
         $application->save();
@@ -294,7 +327,101 @@ class JobApplicationsManager extends Component
 
         $this->education = $this->withEducationVisibility($education);
         $this->certifications = $this->withCertificationVisibility($certifications);
-        $this->style = $this->normalizeStyle($this->style);
+        $this->style = $normalizedStyle;
+    }
+
+    /**
+     * Recalculate the exact DomPDF page count for the currently-edited
+     * application using the style currently held in the editor state.
+     */
+    public function refreshPdfPageCount(): void
+    {
+        if (! $this->editingId) {
+            $this->pdfPageCount = null;
+
+            return;
+        }
+
+        $application = JobApplication::find($this->editingId);
+        if (! $application || ! $application->hasGeneratedCv()) {
+            $this->pdfPageCount = null;
+
+            return;
+        }
+
+        try {
+            $this->pdfPageCount = app(CvStyleService::class)->pageCountForStyle($application, $this->style);
+        } catch (\Throwable) {
+            $this->pdfPageCount = null;
+        }
+    }
+
+    /**
+     * Iteratively tighten spacing, line height, margins and font size until
+     * DomPDF reports exactly one page. Writes the resulting numbers back into
+     * the editor so they can still be fine-tuned manually (zero AI calls).
+     */
+    public function fitToOnePage(): void
+    {
+        if (! $this->editingId) {
+            return;
+        }
+
+        $application = JobApplication::findOrFail($this->editingId);
+        $this->authorize('update', $application);
+
+        $service = app(CvStyleService::class);
+        $result = $service->fitToOnePage($application, $this->style);
+
+        $this->style = $result['style'];
+        $this->pdfPageCount = $result['page_count'];
+        $this->fitWarning = ! $result['fits'];
+
+        // Persist and refresh preview so the iframe and PDF match the new style.
+        $this->persistCvData($application);
+        $this->hasGenerated = $application->hasGeneratedCv();
+        $this->previewVersion++;
+        $this->successMessage = $result['fits']
+            ? 'Layout tightened to fit exactly 1 page.'
+            : 'Still more than 1 page at the minimum readable size.';
+        $this->errorMessage = null;
+    }
+
+    /**
+     * Reset all layout values (toggles, accent, font and every numeric control)
+     * back to the selected template's defaults.
+     */
+    public function resetStyleToTemplateDefaults(): void
+    {
+        $this->style = $this->normalizeStyle(
+            app(CvStyleService::class)->defaults($this->selectedTemplate),
+            $this->selectedTemplate,
+        );
+        $this->fitWarning = false;
+
+        if ($this->editingId) {
+            $application = JobApplication::find($this->editingId);
+            if ($application) {
+                $this->authorize('update', $application);
+                $this->persistCvData($application);
+                $this->previewVersion++;
+            }
+        }
+
+        $this->refreshPdfPageCount();
+        $this->successMessage = 'Layout reset to template defaults.';
+        $this->errorMessage = null;
+    }
+
+    /**
+     * Apply a quick preset (convenience shortcut) into the numeric inputs.
+     */
+    public function applyStylePreset(string $preset): void
+    {
+        $this->style = $this->normalizeStyle(
+            app(CvStyleService::class)->applyPreset($this->style, $preset),
+            $this->selectedTemplate,
+        );
     }
 
     public function updatedSelectedTemplate(string $value): void
@@ -320,6 +447,7 @@ class JobApplicationsManager extends Component
         }
 
         $this->previewVersion++;
+        $this->refreshPdfPageCount();
     }
 
     public function updatedStyle(): void
@@ -338,6 +466,13 @@ class JobApplicationsManager extends Component
     {
         if (array_key_exists($accent, self::ACCENTS)) {
             $this->style['accent'] = $accent;
+        }
+    }
+
+    public function setStyleFontFamily(string $fontFamily): void
+    {
+        if (array_key_exists($fontFamily, CvStyleService::FONT_FAMILIES)) {
+            $this->style['font_family'] = $fontFamily;
         }
     }
 
@@ -482,6 +617,7 @@ class JobApplicationsManager extends Component
 
     public function openPreviewModal(): void
     {
+        $this->refreshPdfPageCount();
         $this->showPreviewModal = true;
     }
 
@@ -668,10 +804,12 @@ class JobApplicationsManager extends Component
         ]);
         $this->education = [];
         $this->certifications = [];
-        $this->style = $this->defaultStyle();
         $this->selectedTemplate = 'ats-classic';
+        $this->style = $this->defaultStyle();
         $this->status = 'saved';
         $this->showForm = false;
+        $this->fitWarning = false;
+        $this->pdfPageCount = null;
         $this->resetValidation();
         $this->refreshLocalMatch();
     }
@@ -719,41 +857,41 @@ class JobApplicationsManager extends Component
             'style.section_certifications' => ['boolean'],
             'style.density' => ['in:'.implode(',', array_keys(self::DENSITY_OPTIONS))],
             'style.accent' => ['in:'.implode(',', array_keys(self::ACCENTS))],
+            'style.font_family' => ['in:'.implode(',', array_keys(CvStyleService::FONT_FAMILIES))],
+            'style.body_font_size' => ['numeric', 'between:'.CvStyleService::NUMERIC['body_font_size']['min'].','.CvStyleService::NUMERIC['body_font_size']['max']],
+            'style.name_size' => ['numeric', 'between:'.CvStyleService::NUMERIC['name_size']['min'].','.CvStyleService::NUMERIC['name_size']['max']],
+            'style.title_size' => ['numeric', 'between:'.CvStyleService::NUMERIC['title_size']['min'].','.CvStyleService::NUMERIC['title_size']['max']],
+            'style.section_title_size' => ['numeric', 'between:'.CvStyleService::NUMERIC['section_title_size']['min'].','.CvStyleService::NUMERIC['section_title_size']['max']],
+            'style.line_height' => ['numeric', 'between:'.CvStyleService::NUMERIC['line_height']['min'].','.CvStyleService::NUMERIC['line_height']['max']],
+            'style.margin_top' => ['numeric', 'between:'.CvStyleService::NUMERIC['margin_top']['min'].','.CvStyleService::NUMERIC['margin_top']['max']],
+            'style.margin_bottom' => ['numeric', 'between:'.CvStyleService::NUMERIC['margin_bottom']['min'].','.CvStyleService::NUMERIC['margin_bottom']['max']],
+            'style.margin_left' => ['numeric', 'between:'.CvStyleService::NUMERIC['margin_left']['min'].','.CvStyleService::NUMERIC['margin_left']['max']],
+            'style.margin_right' => ['numeric', 'between:'.CvStyleService::NUMERIC['margin_right']['min'].','.CvStyleService::NUMERIC['margin_right']['max']],
+            'style.header_gap' => ['numeric', 'between:'.CvStyleService::NUMERIC['header_gap']['min'].','.CvStyleService::NUMERIC['header_gap']['max']],
+            'style.section_gap' => ['numeric', 'between:'.CvStyleService::NUMERIC['section_gap']['min'].','.CvStyleService::NUMERIC['section_gap']['max']],
+            'style.entry_gap' => ['numeric', 'between:'.CvStyleService::NUMERIC['entry_gap']['min'].','.CvStyleService::NUMERIC['entry_gap']['max']],
+            'style.bullet_gap' => ['numeric', 'between:'.CvStyleService::NUMERIC['bullet_gap']['min'].','.CvStyleService::NUMERIC['bullet_gap']['max']],
+            'style.bullet_indent' => ['numeric', 'between:'.CvStyleService::NUMERIC['bullet_indent']['min'].','.CvStyleService::NUMERIC['bullet_indent']['max']],
         ]);
     }
 
     /**
-     * @return array{section_projects: bool, section_education: bool, section_certifications: bool, density: string, accent: string}
+     * @return array<string, mixed>
      */
     private function defaultStyle(): array
     {
-        return [
-            'section_projects' => true,
-            'section_education' => true,
-            'section_certifications' => true,
-            'density' => 'normal',
-            'accent' => 'classic',
-        ];
+        return app(CvStyleService::class)->defaults($this->selectedTemplate);
     }
 
     /**
      * Normalize style options so older saved CVs keep rendering identically.
      *
      * @param  array<string, mixed>  $style
-     * @return array{section_projects: bool, section_education: bool, section_certifications: bool, density: string, accent: string}
+     * @return array<string, mixed>
      */
-    private function normalizeStyle(array $style): array
+    private function normalizeStyle(array $style, ?string $template = null): array
     {
-        $density = (string) ($style['density'] ?? 'normal');
-        $accent = (string) ($style['accent'] ?? 'classic');
-
-        return [
-            'section_projects' => filter_var($style['section_projects'] ?? true, FILTER_VALIDATE_BOOLEAN),
-            'section_education' => filter_var($style['section_education'] ?? true, FILTER_VALIDATE_BOOLEAN),
-            'section_certifications' => filter_var($style['section_certifications'] ?? true, FILTER_VALIDATE_BOOLEAN),
-            'density' => array_key_exists($density, self::DENSITY_OPTIONS) ? $density : 'normal',
-            'accent' => array_key_exists($accent, self::ACCENTS) ? $accent : 'classic',
-        ];
+        return app(CvStyleService::class)->normalize($style, $template ?? $this->selectedTemplate);
     }
 
     /**
@@ -1105,7 +1243,9 @@ class JobApplicationsManager extends Component
             'templates' => JobApplication::TEMPLATES,
             'statuses' => JobApplication::STATUSES,
             'accents' => self::ACCENTS,
-            'densities' => self::DENSITY_OPTIONS,
+            'presets' => CvStyleService::PRESETS,
+            'numericControls' => CvStyleService::NUMERIC,
+            'fontFamilies' => CvStyleService::FONT_FAMILIES,
             'sectionToggles' => self::SECTION_TOGGLES,
             'previewApplication' => $currentApplication,
             'previewUrl' => $currentApplication

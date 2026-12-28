@@ -1,67 +1,66 @@
 {{--
     Shared ATS-safe CV document partial.
     Single-column, text-selectable, no tables/graphics that break parsers.
-    Variables expected: $application, $profile, $cv, $accent (hex), $borderColor, $font (css family),
-    $variant ('classic'|'modern'|'compact')
-    Optional layout options live in $application->generated_cv_data['style'] (or $cv['style']):
-      - density: compact | normal | spacious
-      - accent:  preset key (resolved by the template)
-      - section_projects / section_education / section_certifications: bool toggles
+
+    Variables expected: $application, $profile, $cv, $accent (hex), $borderColor,
+    $variant ('classic'|'modern'|'compact'), $templateKey (optional key of the template).
+
+    Layout style lives in $application->generated_cv_data['style'] and is resolved
+    through CvStyleService so every value in the DB stays safe and range-bounded.
+
+    Physical units only (pt / mm) so the browser preview and DomPDF render the
+    same page geometry. The preview-only A4 page guide (dashed 297mm page break
+    lines) is never rendered for the DomPDF export.
 --}}
 @php
     $rawCvData = is_array($application->generated_cv_data ?? null) ? $application->generated_cv_data : [];
-    $style = is_array($rawCvData['style'] ?? null)
+    $rawStyle = is_array($rawCvData['style'] ?? null)
         ? $rawCvData['style']
         : (is_array($cv['style'] ?? null) ? $cv['style'] : []);
 
-    $density = (string) ($style['density'] ?? 'normal');
-    if (! in_array($density, ['compact', 'normal', 'spacious'], true)) {
-        $density = 'normal';
-    }
+    $templateKey = $templateKey
+        ?? (is_string($application->selected_template ?? null) ? $application->selected_template : 'ats-classic');
 
-    $showProjects = filter_var($style['section_projects'] ?? true, FILTER_VALIDATE_BOOLEAN);
-    $showEducation = filter_var($style['section_education'] ?? true, FILTER_VALIDATE_BOOLEAN);
-    $showCertifications = filter_var($style['section_certifications'] ?? true, FILTER_VALIDATE_BOOLEAN);
+    $styleService = app(\App\Services\CvStyleService::class);
+    $style = $styleService->normalize($rawStyle, $templateKey);
 
-    // Base template scale + user density multiplier. "normal" keeps each
-    // template's original size so older saved CVs render identically.
-    $densityScale = match ($density) {
-        'compact' => 0.92,
-        'spacious' => 1.08,
-        default => 1.0,
-    };
-    $densitySpacing = match ($density) {
-        'compact' => 0.78,
-        'spacious' => 1.3,
-        default => 1.0,
-    };
+    $showProjects = $style['section_projects'];
+    $showEducation = $style['section_education'];
+    $showCertifications = $style['section_certifications'];
 
-    $baseFont = ($variant === 'compact' ? 10 : 11) * $densityScale;
-    $baseLineHeight = $variant === 'compact' ? 1.35 : 1.5;
-    $nameSize = ($variant === 'compact' ? 20 : 24) * $densityScale;
-    $titleSize = ($variant === 'compact' ? 11.5 : 12.5) * $densityScale;
-    $sectionTitleSize = ($variant === 'compact' ? 10.5 : 11.5) * $densityScale;
-    $skillsSize = ($variant === 'compact' ? 9.5 : 10.5) * $densityScale;
-    $metaSize = ($variant === 'compact' ? 9 : 9.5) * $densityScale;
-    $smallSize = ($variant === 'compact' ? 9.5 : 10) * $densityScale;
+    // Every template resolves its own physical-unit base font family. Individual
+    // styles keep these defaults; the user can switch family in Customize CV.
+    $fontCss = \App\Services\CvStyleService::FONT_FAMILIES[$style['font_family']]['css'];
 
-    $pageMargin = $variant === 'compact' ? '12mm 14mm' : '16mm 18mm';
-    $containerPadding = $variant === 'compact' ? '14mm 15mm' : '18mm 20mm';
-    if ($density === 'compact' && $variant !== 'compact') {
-        $pageMargin = '12mm 14mm';
-        $containerPadding = '14mm 15mm';
-    } elseif ($density === 'spacious' && $variant === 'compact') {
-        $pageMargin = '16mm 18mm';
-        $containerPadding = '18mm 20mm';
-    }
+    // Physical unit tokens derived from the style block.
+    $bodySizePt = $style['body_font_size'];
+    $nameSizePt = $style['name_size'];
+    $titleSizePt = $style['title_size'];
+    $sectionTitleSizePt = $style['section_title_size'];
+    $lineHeight = $style['line_height'];
 
-    $headerMargin = round(14 * $densitySpacing, 2);
-    $sectionMargin = round(($variant === 'compact' ? 10 : 14) * $densitySpacing, 2);
-    $sectionTitleMargin = round(($variant === 'compact' ? 4 : 6) * $densitySpacing, 2);
-    $entryMargin = round(($variant === 'compact' ? 7 : 10) * $densitySpacing, 2);
-    $entryHeadGap = round(12 * $densitySpacing, 2);
-    $bulletGap = round(2 * $densitySpacing, 2);
-    $certMargin = round(($variant === 'compact' ? 4 : 5) * $densitySpacing, 2);
+    $marginTop = $style['margin_top'];
+    $marginBottom = $style['margin_bottom'];
+    $marginLeft = $style['margin_left'];
+    $marginRight = $style['margin_right'];
+
+    $headerGapPt = $style['header_gap'];
+    $sectionGapPt = $style['section_gap'];
+    $entryGapPt = $style['entry_gap'];
+    $bulletGapPt = $style['bullet_gap'];
+    $bulletIndentPt = $style['bullet_indent'];
+
+    // Derived secondary sizes in physical units.
+    $skillsSizePt = round($bodySizePt, 1);
+    $metaSizePt = round(max(6.5, $bodySizePt - 0.5), 1);
+    $smallSizePt = round(max(6.5, $bodySizePt - 0.3), 1);
+
+    $sectionTitleGapPt = round(max(1.0, $sectionGapPt / 2), 1);
+    $entryHeadGapPt = round(max(2.0, $entryGapPt * 1.2), 1);
+    $certGapPt = round(max(1.0, $entryGapPt / 1.5), 1);
+    $contactGapPt = round(max(1.5, $headerGapPt / 3), 1);
+    $entrySubGapPt = 0.5;
+    $projectGapPt = round(max(1.5, $entryGapPt / 4), 1);
 
     $filterVisible = static function (mixed $entries): array {
         if (! is_array($entries)) {
@@ -129,7 +128,6 @@
 
     // Resolve per-project demo/repo URLs from the Portfolio Project model when
     // the saved CV payload does not carry them yet.
-    $projectLinks = [];
     $portfolioProjects = [];
     try {
         $portfolioProjects = \App\Models\Project::query()
@@ -162,6 +160,10 @@
     $projects = $showProjects ? $filterVisible($cv['relevant_projects'] ?? []) : [];
     $education = $showEducation ? $filterVisible($cv['education'] ?? []) : [];
     $certifications = $showCertifications ? $filterVisible($cv['certifications'] ?? []) : [];
+
+    // Preview (browser) mode adds the A4 page guide; the PDF export (DomPDF)
+    // never emits these markers.
+    $isPreview = (bool) ($preview ?? false);
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -171,51 +173,57 @@
     <title>{{ $profile?->full_name ?? 'CV' }} — {{ $application->job_title }}</title>
     <style>
         @page {
-            size: A4;
-            margin: {{ $pageMargin }};
+            size: A4 portrait;
+            margin: {{ $marginTop }}mm {{ $marginRight }}mm {{ $marginBottom }}mm {{ $marginLeft }}mm;
         }
 
         * { box-sizing: border-box; }
 
-        html, body {
+        body {
             margin: 0;
             padding: 0;
-            background: #ffffff;
-            color: #111827;
-            font-family: {!! $font !!};
-            font-size: {{ round($baseFont, 2) }}px;
-            line-height: {{ $baseLineHeight }};
-            -webkit-text-size-adjust: 100%;
         }
 
-        .cv {
-            max-width: 210mm;
-            margin: 0 auto;
-            padding: {{ $containerPadding }};
+        html, body {
+            background: #ffffff;
+            color: #111827;
+            font-family: {!! $fontCss !!};
+            font-size: {{ $bodySizePt }}pt;
+            line-height: {{ $lineHeight }};
+            -webkit-text-size-adjust: 100%;
         }
 
         a { color: inherit; text-decoration: none; }
 
-        .cv-header { margin-bottom: {{ $headerMargin }}px; }
+        .cv {
+            width: 210mm;
+            max-width: 100%;
+            margin: 0 auto;
+            padding: {{ $marginTop }}mm {{ $marginRight }}mm {{ $marginBottom }}mm {{ $marginLeft }}mm;
+            background: #ffffff;
+        }
+
+        .cv-header { margin-bottom: {{ $headerGapPt }}pt; }
 
         .cv-name {
-            font-size: {{ round($nameSize, 2) }}px;
+            font-size: {{ $nameSizePt }}pt;
             font-weight: 700;
             letter-spacing: -0.01em;
             margin: 0;
+            line-height: 1.15;
             color: #0f172a;
         }
 
         .cv-title {
-            margin: 3px 0 0;
-            font-size: {{ round($titleSize, 2) }}px;
+            margin: 3pt 0 0;
+            font-size: {{ $titleSizePt }}pt;
             font-weight: 600;
             color: {!! $accent !!};
         }
 
         .cv-contact {
-            margin: 8px 0 0;
-            font-size: {{ round($smallSize, 2) }}px;
+            margin: {{ $contactGapPt }}pt 0 0;
+            font-size: {{ $smallSizePt }}pt;
             color: #4b5563;
         }
 
@@ -227,77 +235,166 @@
             color: #9ca3af;
         }
 
-        .cv-section { margin-top: {{ $sectionMargin }}px; }
+        .cv-section { margin-top: {{ $sectionGapPt }}pt; }
 
         .cv-section-title {
-            font-size: {{ round($sectionTitleSize, 2) }}px;
+            font-size: {{ $sectionTitleSizePt }}pt;
             font-weight: 700;
             letter-spacing: 0.08em;
             text-transform: uppercase;
             color: {!! $accent !!};
-            margin: 0 0 {{ $sectionTitleMargin }}px;
-            padding-bottom: 3px;
-            border-bottom: 1.5px solid {!! $borderColor ?? '#d1d5db' !!};
+            margin: 0 0 {{ $sectionTitleGapPt }}pt;
+            padding-bottom: 3pt;
+            border-bottom: 1.5pt solid {!! $borderColor ?? '#d1d5db' !!};
+            page-break-after: avoid;
+            break-after: avoid;
         }
 
-        .cv-section p { margin: 0 0 4px; }
+        .cv-section p { margin: 0 0 4pt; }
 
         .cv-skills {
             margin: 0;
             padding: 0;
             list-style: none;
-            font-size: {{ round($skillsSize, 2) }}px;
+            font-size: {{ $skillsSizePt }}pt;
         }
 
         .cv-skills li { display: inline; }
 
         .cv-skills li + li::before { content: " · "; color: #9ca3af; }
 
-        .cv-entry { margin-bottom: {{ $entryMargin }}px; }
+        .cv-entry { margin-bottom: {{ $entryGapPt }}pt; }
         .cv-entry:last-child { margin-bottom: 0; }
 
         .cv-entry-head {
             display: flex;
             justify-content: space-between;
-            gap: {{ $entryHeadGap }}px;
+            gap: {{ $entryHeadGapPt }}pt;
             align-items: baseline;
         }
 
         .cv-entry-role { font-weight: 700; color: #111827; }
-        .cv-entry-period { font-size: {{ round($metaSize, 2) }}px;
-            color: #6b7280; white-space: nowrap; }
-        .cv-entry-sub { font-size: {{ round($smallSize, 2) }}px;
-            color: #4b5563; margin: 1px 0 0; }
+        .cv-entry-period {
+            font-size: {{ $metaSizePt }}pt;
+            color: #6b7280;
+            white-space: nowrap;
+        }
+        .cv-entry-sub {
+            font-size: {{ $smallSizePt }}pt;
+            color: #4b5563;
+            margin: {{ $entrySubGapPt }}pt 0 0;
+        }
 
-        .cv-bullets { margin: 4px 0 0; padding-left: 16px; }
-        .cv-bullets li { margin-bottom: {{ $bulletGap }}px; }
+        .cv-bullets {
+            margin: 4pt 0 0;
+            padding-left: {{ $bulletIndentPt }}pt;
+        }
+        .cv-bullets li { margin-bottom: {{ $bulletGapPt }}pt; }
+        .cv-bullets li:last-child { margin-bottom: 0; }
 
         .cv-project-title { font-weight: 700; }
-        .cv-project-tech { font-size: {{ round($metaSize, 2) }}px; color: #6b7280; }
-        .cv-project-links { margin-left: 6px; font-size: {{ round($metaSize, 2) }}px; font-weight: 400; color: #6b7280; }
+        .cv-project-tech {
+            font-size: {{ $metaSizePt }}pt;
+            color: #6b7280;
+            margin: {{ $projectGapPt }}pt 0 0;
+        }
+        .cv-project-links {
+            margin-left: 6pt;
+            font-size: {{ $metaSizePt }}pt;
+            font-weight: 400;
+            color: #6b7280;
+        }
         .cv-project-links a { color: inherit; text-decoration: underline; }
 
-        .cv-keep { page-break-inside: avoid; }
+        /* Compact single-entry / single-line keep-together. Never applied to a
+           whole section so long sections can flow across pages naturally. */
+        .cv-keep {
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
 
         /* Education & Certifications (single-column, ATS-friendly) */
         .cv-edu-head {
             display: flex;
             justify-content: space-between;
-            gap: {{ $entryHeadGap }}px;
+            gap: {{ $entryHeadGapPt }}pt;
             align-items: baseline;
         }
 
-        .cv-edu-sub { font-size: {{ round($smallSize, 2) }}px; color: #4b5563; margin: 1px 0 0; }
+        .cv-edu-sub {
+            font-size: {{ $smallSizePt }}pt;
+            color: #4b5563;
+            margin: {{ $entrySubGapPt }}pt 0 0;
+        }
 
-        .cv-edu-details { font-size: {{ round($smallSize, 2) }}px; color: #4b5563; margin: 2px 0 0; }
+        .cv-edu-details {
+            font-size: {{ $smallSizePt }}pt;
+            color: #4b5563;
+            margin: 2pt 0 0;
+        }
 
-        .cv-cert { margin: 0 0 {{ $certMargin }}px; font-size: {{ round($smallSize, 2) }}px; color: #111827; }
+        .cv-cert {
+            margin: 0 0 {{ $certGapPt }}pt;
+            font-size: {{ $smallSizePt }}pt;
+            color: #111827;
+        }
         .cv-cert:last-child { margin-bottom: 0; }
         .cv-cert-name { font-weight: 700; }
         .cv-cert-meta { color: #4b5563; }
+
+        @if ($isPreview)
+        /* ---- Preview-only A4 page guide (never rendered in DomPDF) ---- */
+        body.cv-preview-mode {
+            background: #e4e4e7;
+            padding: 10mm 0;
+        }
+        .cv-preview-sheet {
+            position: relative;
+            width: 210mm;
+            margin: 0 auto;
+            background: #ffffff;
+            box-shadow: 0 1px 12px rgba(0, 0, 0, 0.18);
+        }
+        .cv-preview-sheet .cv {
+            min-height: 0;
+            max-width: 100%;
+        }
+        .cv-page-guide {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 0;
+            border-top: 1.5px dashed #f43f5e;
+            pointer-events: none;
+            z-index: 5;
+        }
+        .cv-page-guide-labels {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: -0.65em;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 3mm;
+            font-family: ui-sans-serif, system-ui, sans-serif;
+            font-size: 7.5pt;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: #f43f5e;
+        }
+        .cv-page-guide-labels span {
+            background: #ffffff;
+            padding: 0 2mm;
+            border-radius: 2pt;
+        }
+        @endif
     </style>
 </head>
-<body>
+<body @if ($isPreview) class="cv-preview-mode" @endif>
+@if ($isPreview)
+<div class="cv-preview-sheet">
+@endif
 <div class="cv">
     <header class="cv-header">
         <h1 class="cv-name">{{ $profile?->full_name ?? 'Your Name' }}</h1>
@@ -327,14 +424,14 @@
     </header>
 
     @if (! empty($cv['summary']))
-        <section class="cv-section cv-keep">
+        <section class="cv-section">
             <h2 class="cv-section-title">Professional Summary</h2>
             <p>{{ $cv['summary'] }}</p>
         </section>
     @endif
 
     @if (! empty($skills))
-        <section class="cv-section cv-keep">
+        <section class="cv-section">
             <h2 class="cv-section-title">Core Skills</h2>
             <ul class="cv-skills">
                 @foreach ($skills as $skill)
@@ -477,5 +574,53 @@
         </section>
     @endif
 </div>
+@if ($isPreview)
+</div>
+<template id="cv-page-guide-template">
+    <div class="cv-page-guide" aria-hidden="true">
+        <div class="cv-page-guide-labels">
+            <span class="cv-page-guide-end">Page 1 ends</span>
+            <span class="cv-page-guide-start">Page 2 starts</span>
+        </div>
+    </div>
+</template>
+<script>
+    // Preview-only A4 page guide: overlay dashed horizontal lines at every
+    // 297mm boundary and label where each page ends/starts. Never runs in the
+    // DomPDF export because it is only injected for the HTML preview route.
+    (function () {
+        var sheet = document.querySelector('.cv-preview-sheet');
+        var template = document.getElementById('cv-page-guide-template');
+        if (!sheet || !template) return;
+
+        function renderGuides() {
+            sheet.querySelectorAll('.cv-page-guide').forEach(function (el) { el.remove(); });
+            var pxPerMm = 96 / 25.4;
+            var pageHeight = 297 * pxPerMm;
+            var height = sheet.scrollHeight;
+            var pages = Math.max(1, Math.ceil(height / pageHeight));
+            for (var i = 1; i < pages; i++) {
+                var fragment = template.content.cloneNode(true);
+                var guide = fragment.querySelector('.cv-page-guide');
+                guide.style.top = (i * pageHeight) + 'px';
+                guide.querySelector('.cv-page-guide-end').textContent = 'Page ' + i + ' ends';
+                guide.querySelector('.cv-page-guide-start').textContent = 'Page ' + (i + 1) + ' starts';
+                sheet.appendChild(fragment);
+            }
+            sheet.style.minHeight = (pages * pageHeight) + 'px';
+        }
+
+        renderGuides();
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(renderGuides);
+        }
+        window.addEventListener('load', renderGuides);
+        window.addEventListener('resize', renderGuides);
+        if (window.ResizeObserver) {
+            new ResizeObserver(renderGuides).observe(sheet);
+        }
+    })();
+</script>
+@endif
 </body>
 </html>

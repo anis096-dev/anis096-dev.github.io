@@ -17,6 +17,7 @@
 @include('cv-templates.partials.document', [
     'accent' => $preset['accent'],
     'borderColor' => $preset['border'],
-    'font' => "'Inter', 'Helvetica Neue', Arial, sans-serif",
+    'font' => "Helvetica, Arial, sans-serif",
     'variant' => 'modern',
+    'templateKey' => 'ats-modern',
 ])

@@ -6,21 +6,26 @@ namespace App\Http\Controllers;
 
 use App\Models\JobApplication;
 use App\Models\Profile;
+use App\Services\CvStyleService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Symfony\Component\HttpFoundation\Response;
 
 class JobApplicationCvController extends Controller
 {
+    public function __construct(private readonly CvStyleService $styleService) {}
+
     /**
      * Render the selected ATS template for the given application as an HTML
-     * page (used by the dashboard's live preview iframe).
+     * page (used by the dashboard's live preview iframe). The HTML preview,
+     * and only the HTML preview, receives the A4 page guide (210mm sheet +
+     * dashed 297mm page break lines).
      */
     public function preview(JobApplication $jobApplication): Response
     {
         $this->authorizeAdmin();
 
         return response()
-            ->view($jobApplication->templateView(), $this->templateData($jobApplication))
+            ->view($jobApplication->templateView(), $this->templateData($jobApplication, preview: true))
             ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 
@@ -40,12 +45,13 @@ class JobApplicationCvController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function templateData(JobApplication $jobApplication): array
+    private function templateData(JobApplication $jobApplication, bool $preview = false): array
     {
         return [
             'application' => $jobApplication,
             'profile' => Profile::query()->first(),
             'cv' => $jobApplication->cvData(),
+            'preview' => $preview,
         ];
     }
 

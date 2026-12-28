@@ -109,6 +109,7 @@ class JobApplication extends Model
             'relevant_projects' => is_array($data['relevant_projects'] ?? null) ? $data['relevant_projects'] : [],
             'education' => is_array($data['education'] ?? null) ? $data['education'] : [],
             'certifications' => is_array($data['certifications'] ?? null) ? $data['certifications'] : [],
+            'style' => is_array($data['style'] ?? null) ? $data['style'] : [],
         ];
     }
 }
