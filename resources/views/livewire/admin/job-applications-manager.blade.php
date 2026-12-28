@@ -135,6 +135,79 @@
                 </div>
             </div>
 
+            {{-- Optional education + certifications (persisted inside generated_cv_data) --}}
+            <div class="grid gap-6 md:grid-cols-2">
+                <div class="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-sm font-medium">Education <span class="font-normal text-zinc-400">(optional)</span></h3>
+                            <p class="text-xs text-zinc-500">Pre-filled from your portfolio records; edit or add entries for this CV.</p>
+                        </div>
+                        <button type="button" wire:click="addEducation" class="rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-semibold dark:border-zinc-700">+ Add</button>
+                    </div>
+
+                    <div class="mt-3 space-y-3">
+                        @forelse ($education as $index => $entry)
+                            <div wire:key="edu-{{ $index }}" class="space-y-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+                                <div class="flex items-start gap-2">
+                                    <input type="text" wire:model="education.{{ $index }}.degree" placeholder="Degree" aria-label="Degree"
+                                           class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                    <button type="button" wire:click="removeEducation({{ $index }})" aria-label="Remove education entry"
+                                            class="shrink-0 rounded-lg border border-red-200 px-2 py-1.5 text-xs font-medium text-red-600 dark:border-red-900">✕</button>
+                                </div>
+                                <input type="text" wire:model="education.{{ $index }}.institution" placeholder="Institution" aria-label="Institution"
+                                       class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                <div class="grid gap-2 sm:grid-cols-3">
+                                    <input type="text" wire:model="education.{{ $index }}.location" placeholder="Location" aria-label="Location"
+                                           class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                    <input type="text" wire:model="education.{{ $index }}.start_date" placeholder="Start date" aria-label="Start date"
+                                           class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                    <input type="text" wire:model="education.{{ $index }}.end_date" placeholder="End date" aria-label="End date"
+                                           class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                </div>
+                                <input type="text" wire:model="education.{{ $index }}.details" placeholder="Details (optional)" aria-label="Details"
+                                       class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                            </div>
+                        @empty
+                            <p class="text-xs text-zinc-400">No education entries yet. Click + Add to include one.</p>
+                        @endforelse
+                    </div>
+                </div>
+
+                <div class="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-sm font-medium">Certifications <span class="font-normal text-zinc-400">(optional)</span></h3>
+                            <p class="text-xs text-zinc-500">Pre-filled from your portfolio records; edit or add entries for this CV.</p>
+                        </div>
+                        <button type="button" wire:click="addCertification" class="rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-semibold dark:border-zinc-700">+ Add</button>
+                    </div>
+
+                    <div class="mt-3 space-y-3">
+                        @forelse ($certifications as $index => $entry)
+                            <div wire:key="cert-{{ $index }}" class="space-y-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+                                <div class="flex items-start gap-2">
+                                    <input type="text" wire:model="certifications.{{ $index }}.name" placeholder="Certificate name" aria-label="Certificate name"
+                                           class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                    <button type="button" wire:click="removeCertification({{ $index }})" aria-label="Remove certification entry"
+                                            class="shrink-0 rounded-lg border border-red-200 px-2 py-1.5 text-xs font-medium text-red-600 dark:border-red-900">✕</button>
+                                </div>
+                                <div class="grid gap-2 sm:grid-cols-2">
+                                    <input type="text" wire:model="certifications.{{ $index }}.issuer" placeholder="Issuer" aria-label="Issuer"
+                                           class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                    <input type="text" wire:model="certifications.{{ $index }}.date" placeholder="Date" aria-label="Date"
+                                           class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                                </div>
+                                <input type="text" wire:model="certifications.{{ $index }}.credential_id" placeholder="Credential ID or URL (optional)" aria-label="Credential ID or URL"
+                                       class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                            </div>
+                        @empty
+                            <p class="text-xs text-zinc-400">No certifications yet. Click + Add to include one.</p>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+
             {{-- Template switcher --}}
             <div>
                 <h3 class="text-sm font-medium">ATS CV template</h3>

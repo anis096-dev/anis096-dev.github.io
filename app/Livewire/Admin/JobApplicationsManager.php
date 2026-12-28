@@ -47,6 +47,20 @@ class JobApplicationsManager extends Component
     public ?string $errorMessage = null;
 
     /**
+     * Optional manual education entries persisted with the CV.
+     *
+     * @var array<int, array<string, string>>
+     */
+    public array $education = [];
+
+    /**
+     * Optional manual certification entries persisted with the CV.
+     *
+     * @var array<int, array<string, string>>
+     */
+    public array $certifications = [];
+
+    /**
      * Local match result passed to the Alpine match widget.
      *
      * @var array<string, mixed>
@@ -69,11 +83,12 @@ class JobApplicationsManager extends Component
         $this->refreshLocalMatch();
     }
 
-    public function create(): void
+    public function create(AiJobTailorService $tailorService): void
     {
         $this->authorize('create', JobApplication::class);
         $this->resetForm();
         $this->showForm = true;
+        $this->seedDefaultsFromPortfolio($tailorService);
     }
 
     public function edit(int $id): void
@@ -90,6 +105,10 @@ class JobApplicationsManager extends Component
         $this->status = $application->status ?: 'saved';
         $this->companySummary = (string) $application->company_summary;
         $this->hasGenerated = $application->hasGeneratedCv();
+
+        $cvData = is_array($application->generated_cv_data) ? $application->generated_cv_data : [];
+        $this->education = $this->normalizeEducation($cvData['education'] ?? []);
+        $this->certifications = $this->normalizeCertifications($cvData['certifications'] ?? []);
 
         $this->successMessage = null;
         $this->errorMessage = null;
@@ -115,11 +134,77 @@ class JobApplicationsManager extends Component
             'status' => $this->status,
             'company_summary' => $this->companySummary !== '' ? $this->companySummary : null,
         ]);
+        $education = $this->normalizeEducation($this->education);
+        $certifications = $this->normalizeCertifications($this->certifications);
+        $existing = is_array($application->generated_cv_data) ? $application->generated_cv_data : [];
+
+        // Preserve the full generated CV payload across saves so education,
+        // certifications and template switches always stay intact.
+        $application->generated_cv_data = array_merge($existing, [
+            'education' => $education,
+            'certifications' => $certifications,
+        ]);
+
         $application->save();
 
         $this->editingId = $application->id;
+        $this->education = $education;
+        $this->certifications = $certifications;
         $this->successMessage = 'Application saved successfully.';
         $this->errorMessage = null;
+    }
+
+    public function addEducation(): void
+    {
+        $this->education[] = [
+            'degree' => '',
+            'institution' => '',
+            'location' => '',
+            'start_date' => '',
+            'end_date' => '',
+            'details' => '',
+        ];
+    }
+
+    public function removeEducation(int $index): void
+    {
+        unset($this->education[$index]);
+        $this->education = array_values($this->education);
+    }
+
+    public function addCertification(): void
+    {
+        $this->certifications[] = [
+            'name' => '',
+            'issuer' => '',
+            'date' => '',
+            'credential_id' => '',
+        ];
+    }
+
+    public function removeCertification(int $index): void
+    {
+        unset($this->certifications[$index]);
+        $this->certifications = array_values($this->certifications);
+    }
+
+    /**
+     * Seed the optional education and certification inputs from the portfolio
+     * database records when starting a brand-new application.
+     */
+    public function seedDefaultsFromPortfolio(AiJobTailorService $tailorService): void
+    {
+        if ($this->editingId !== null) {
+            return;
+        }
+
+        if ($this->education === []) {
+            $this->education = $this->normalizeEducation($tailorService->sourceEducation());
+        }
+
+        if ($this->certifications === []) {
+            $this->certifications = $this->normalizeCertifications($tailorService->sourceCertifications());
+        }
     }
 
     public function generate(AiJobTailorService $tailorService): void
@@ -146,12 +231,28 @@ class JobApplicationsManager extends Component
             return;
         }
 
+        $education = $this->resolveEntries(
+            $this->normalizeEducation($this->education),
+            $result['education'] ?? [],
+            $tailorService->sourceEducation(),
+            'degree',
+        );
+
+        $certifications = $this->resolveEntries(
+            $this->normalizeCertifications($this->certifications),
+            $result['certifications'] ?? [],
+            $tailorService->sourceCertifications(),
+            'name',
+        );
+
         $cvData = [
             'headline' => $result['headline'] ?? '',
             'summary' => $result['summary'] ?? '',
             'matched_skills' => $this->normalizeStringList($result['matched_skills'] ?? []),
             'tailored_experiences' => $result['tailored_experiences'] ?? [],
             'relevant_projects' => $result['relevant_projects'] ?? [],
+            'education' => $education,
+            'certifications' => $certifications,
         ];
 
         $application->fill([
@@ -170,6 +271,8 @@ class JobApplicationsManager extends Component
         $this->coverLetter = (string) ($result['cover_letter'] ?? '');
         $this->companySummary = (string) ($result['company_summary'] ?? '');
         $this->hasGenerated = true;
+        $this->education = $education;
+        $this->certifications = $certifications;
         $this->successMessage = 'Tailored CV and cover letter generated.';
     }
 
@@ -245,6 +348,7 @@ class JobApplicationsManager extends Component
         $this->reset([
             'editingId', 'companyName', 'jobTitle', 'jobDescription', 'selectedTemplate',
             'coverLetter', 'status', 'companySummary', 'hasGenerated', 'successMessage', 'errorMessage',
+            'education', 'certifications',
         ]);
         $this->selectedTemplate = 'ats-classic';
         $this->status = 'saved';
@@ -272,6 +376,102 @@ class JobApplicationsManager extends Component
         }
 
         return array_values(array_unique($normalized));
+    }
+
+    /**
+     * @return array<int, array<string, string>>
+     */
+    private function normalizeEducation(mixed $entries): array
+    {
+        if (! is_array($entries)) {
+            return [];
+        }
+
+        $normalized = [];
+
+        foreach ($entries as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $degree = trim((string) ($entry['degree'] ?? ''));
+            $institution = trim((string) ($entry['institution'] ?? ''));
+
+            if ($degree === '' && $institution === '') {
+                continue;
+            }
+
+            $normalized[] = [
+                'degree' => $degree,
+                'institution' => $institution,
+                'location' => trim((string) ($entry['location'] ?? '')),
+                'start_date' => trim((string) ($entry['start_date'] ?? '')),
+                'end_date' => trim((string) ($entry['end_date'] ?? '')),
+                'details' => trim((string) ($entry['details'] ?? '')),
+            ];
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * @return array<int, array<string, string>>
+     */
+    private function normalizeCertifications(mixed $entries): array
+    {
+        if (! is_array($entries)) {
+            return [];
+        }
+
+        $normalized = [];
+
+        foreach ($entries as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $name = trim((string) ($entry['name'] ?? ''));
+            $issuer = trim((string) ($entry['issuer'] ?? ''));
+
+            if ($name === '' && $issuer === '') {
+                continue;
+            }
+
+            $credential = $entry['credential_id'] ?? ($entry['url'] ?? '');
+
+            $normalized[] = [
+                'name' => $name,
+                'issuer' => $issuer,
+                'date' => trim((string) ($entry['date'] ?? '')),
+                'credential_id' => is_string($credential) ? trim($credential) : '',
+            ];
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Choose which education/certification records to persist:
+     * manual inputs win, then AI output, then database defaults.
+     *
+     * @param  array<int, array<string, string>>  $manual
+     * @return array<int, array<string, mixed>>
+     */
+    private function resolveEntries(array $manual, mixed $aiEntries, array $sourceEntries, string $titleKey): array
+    {
+        if ($manual !== []) {
+            return $manual;
+        }
+
+        if (is_array($aiEntries) && $aiEntries !== []) {
+            $filtered = array_values(array_filter($aiEntries, fn (mixed $entry): bool => is_array($entry) && trim((string) ($entry[$titleKey] ?? '')) !== ''));
+
+            if ($filtered !== []) {
+                return $filtered;
+            }
+        }
+
+        return $sourceEntries;
     }
 
     public function render(): View

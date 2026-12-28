@@ -107,6 +107,8 @@ class JobApplication extends Model
             'matched_skills' => is_array($data['matched_skills'] ?? null) ? $data['matched_skills'] : [],
             'tailored_experiences' => is_array($data['tailored_experiences'] ?? null) ? $data['tailored_experiences'] : [],
             'relevant_projects' => is_array($data['relevant_projects'] ?? null) ? $data['relevant_projects'] : [],
+            'education' => is_array($data['education'] ?? null) ? $data['education'] : [],
+            'certifications' => is_array($data['certifications'] ?? null) ? $data['certifications'] : [],
         ];
     }
 }

@@ -116,6 +116,23 @@
         .cv-project-tech { font-size: 9.5px; color: #6b7280; }
 
         .cv-keep { page-break-inside: avoid; }
+
+        /* Education & Certifications (single-column, ATS-friendly) */
+        .cv-edu-head {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: baseline;
+        }
+
+        .cv-edu-sub { font-size: {{ $variant === 'compact' ? '9.5px' : '10px' }}; color: #4b5563; margin: 1px 0 0; }
+
+        .cv-edu-details { font-size: {{ $variant === 'compact' ? '9.5px' : '10px' }}; color: #4b5563; margin: 2px 0 0; }
+
+        .cv-cert { margin: 0 0 {{ $variant === 'compact' ? '4px' : '5px' }}; font-size: {{ $variant === 'compact' ? '9.5px' : '10px' }}; color: #111827; }
+        .cv-cert:last-child { margin-bottom: 0; }
+        .cv-cert-name { font-weight: 700; }
+        .cv-cert-meta { color: #4b5563; }
     </style>
 </head>
 <body>
@@ -203,6 +220,65 @@
                         <p class="cv-project-tech">{{ implode(' · ', array_filter(array_map('strval', $project['tech_stack']))) }}</p>
                     @endif
                 </div>
+            @endforeach
+        </section>
+    @endif
+
+    @php
+        $education = is_array($cv['education'] ?? null) ? array_values(array_filter($cv['education'], 'is_array')) : [];
+    @endphp
+    @if (! empty($education))
+        <section class="cv-section">
+            <h2 class="cv-section-title">Education</h2>
+            @foreach ($education as $item)
+                @php
+                    $period = trim(implode(' – ', array_filter([
+                        trim((string) ($item['start_date'] ?? '')),
+                        trim((string) ($item['end_date'] ?? '')),
+                    ])));
+                    if ($period === '' || ($item['start_date'] ?? '') === ($item['end_date'] ?? null)) {
+                        $period = trim((string) ($item['end_date'] ?? ($item['start_date'] ?? '')));
+                    }
+                    $institutionLine = trim(implode(' · ', array_filter([
+                        $item['institution'] ?? null,
+                        $item['location'] ?? null,
+                    ], fn ($value): bool => is_scalar($value) && trim((string) $value) !== '')));
+                @endphp
+                <div class="cv-entry cv-keep">
+                    <div class="cv-edu-head">
+                        <span class="cv-entry-role">{{ $item['degree'] ?? '' }}</span>
+                        @if ($period !== '')
+                            <span class="cv-entry-period">{{ $period }}</span>
+                        @endif
+                    </div>
+                    @if ($institutionLine !== '')
+                        <p class="cv-edu-sub">{{ $institutionLine }}</p>
+                    @endif
+                    @if (! empty($item['details']))
+                        <p class="cv-edu-details">{{ $item['details'] }}</p>
+                    @endif
+                </div>
+            @endforeach
+        </section>
+    @endif
+
+    @php
+        $certifications = is_array($cv['certifications'] ?? null) ? array_values(array_filter($cv['certifications'], 'is_array')) : [];
+    @endphp
+    @if (! empty($certifications))
+        <section class="cv-section">
+            <h2 class="cv-section-title">Certifications</h2>
+            @foreach ($certifications as $cert)
+                @php
+                    $meta = array_filter([
+                        $cert['issuer'] ?? null,
+                        $cert['date'] ?? null,
+                        $cert['credential_id'] ?? ($cert['url'] ?? null),
+                    ], fn ($value): bool => is_scalar($value) && trim((string) $value) !== '');
+                @endphp
+                <p class="cv-cert cv-keep">
+                    <span class="cv-cert-name">{{ $cert['name'] ?? '' }}</span>@if ($meta !== [])<span class="cv-cert-meta"> | {{ implode(' | ', $meta) }}</span>@endif
+                </p>
             @endforeach
         </section>
     @endif
