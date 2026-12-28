@@ -56,7 +56,6 @@
     $smallSizePt = round(max(6.5, $bodySizePt - 0.3), 1);
 
     $sectionTitleGapPt = round(max(1.0, $sectionGapPt / 2), 1);
-    $entryHeadGapPt = round(max(2.0, $entryGapPt * 1.2), 1);
     $certGapPt = round(max(1.0, $entryGapPt / 1.5), 1);
     $contactGapPt = round(max(1.5, $headerGapPt / 3), 1);
     $entrySubGapPt = 0.5;
@@ -266,11 +265,30 @@
         .cv-entry { margin-bottom: {{ $entryGapPt }}pt; }
         .cv-entry:last-child { margin-bottom: 0; }
 
-        .cv-entry-head {
-            display: flex;
-            justify-content: space-between;
-            gap: {{ $entryHeadGapPt }}pt;
-            align-items: baseline;
+        /* DomPDF-safe split header rows: single-row 2-column borderless tables.
+           DomPDF does not support flexbox layout, so dates and links are
+           right-aligned via a table cell instead. */
+        .entry-header-row {
+            width: 100%;
+            border-collapse: collapse;
+            border: 0;
+            margin: 0;
+            padding: 0;
+        }
+
+        td.entry-left {
+            border: 0;
+            padding: 0;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        td.entry-right {
+            border: 0;
+            padding: 0 0 0 8pt;
+            text-align: right;
+            vertical-align: top;
+            white-space: nowrap;
         }
 
         .cv-entry-role { font-weight: 700; color: #111827; }
@@ -314,12 +332,6 @@
         }
 
         /* Education & Certifications (single-column, ATS-friendly) */
-        .cv-edu-head {
-            display: flex;
-            justify-content: space-between;
-            gap: {{ $entryHeadGapPt }}pt;
-            align-items: baseline;
-        }
 
         .cv-edu-sub {
             font-size: {{ $smallSizePt }}pt;
@@ -373,8 +385,6 @@
             left: 0;
             right: 0;
             top: -0.65em;
-            display: flex;
-            justify-content: space-between;
             padding: 0 3mm;
             font-family: ui-sans-serif, system-ui, sans-serif;
             font-size: 7.5pt;
@@ -446,12 +456,16 @@
             <h2 class="cv-section-title">Professional Experience</h2>
             @foreach ($experiences as $experience)
                 <div class="cv-entry cv-keep">
-                    <div class="cv-entry-head">
-                        <span class="cv-entry-role">{{ $experience['role'] ?? '' }}</span>
-                        @if (! empty($experience['period']))
-                            <span class="cv-entry-period">{{ $experience['period'] }}</span>
-                        @endif
-                    </div>
+                    <table class="entry-header-row">
+                        <tr>
+                            <td class="entry-left"><span class="cv-entry-role">{{ $experience['role'] ?? '' }}</span></td>
+                            <td class="entry-right">
+                                @if (! empty($experience['period']))
+                                    <span class="cv-entry-period">{{ $experience['period'] }}</span>
+                                @endif
+                            </td>
+                        </tr>
+                    </table>
                     @php
                         $companyLine = trim(implode(' · ', array_filter([
                             $experience['company'] ?? null,
@@ -481,22 +495,26 @@
                     $projectLink = $resolveProjectLink($project);
                 @endphp
                 <div class="cv-entry cv-keep">
-                    <div class="cv-entry-head">
-                        <span class="cv-project-title">{{ $project['title'] ?? '' }}</span>
-                        @if ($projectLink['demo'] !== null || $projectLink['repo'] !== null)
-                            <span class="cv-entry-period">
-                                @if ($projectLink['demo'] !== null)
-                                    <a href="{{ $projectLink['demo'] }}">Live Demo</a>
+                    <table class="entry-header-row">
+                        <tr>
+                            <td class="entry-left"><span class="cv-project-title">{{ $project['title'] ?? '' }}</span></td>
+                            <td class="entry-right">
+                                @if ($projectLink['demo'] !== null || $projectLink['repo'] !== null)
+                                    <span class="cv-entry-period">
+                                        @if ($projectLink['demo'] !== null)
+                                            <a href="{{ $projectLink['demo'] }}">Live Demo</a>
+                                        @endif
+                                        @if ($projectLink['demo'] !== null && $projectLink['repo'] !== null)
+                                            &nbsp;·&nbsp;
+                                        @endif
+                                        @if ($projectLink['repo'] !== null)
+                                            <a href="{{ $projectLink['repo'] }}">GitHub</a>
+                                        @endif
+                                    </span>
                                 @endif
-                                @if ($projectLink['demo'] !== null && $projectLink['repo'] !== null)
-                                    &nbsp;·&nbsp;
-                                @endif
-                                @if ($projectLink['repo'] !== null)
-                                    <a href="{{ $projectLink['repo'] }}">GitHub</a>
-                                @endif
-                            </span>
-                        @endif
-                    </div>
+                            </td>
+                        </tr>
+                    </table>
                     @if (! empty($project['summary']))
                         <p>{{ $project['summary'] }}</p>
                     @endif
@@ -526,12 +544,16 @@
                     ], fn ($value): bool => is_scalar($value) && trim((string) $value) !== '')));
                 @endphp
                 <div class="cv-entry cv-keep">
-                    <div class="cv-edu-head">
-                        <span class="cv-entry-role">{{ $item['degree'] ?? '' }}</span>
-                        @if ($period !== '')
-                            <span class="cv-entry-period">{{ $period }}</span>
-                        @endif
-                    </div>
+                    <table class="entry-header-row">
+                        <tr>
+                            <td class="entry-left"><span class="cv-entry-role">{{ $item['degree'] ?? '' }}</span></td>
+                            <td class="entry-right">
+                                @if ($period !== '')
+                                    <span class="cv-entry-period">{{ $period }}</span>
+                                @endif
+                            </td>
+                        </tr>
+                    </table>
                     @if ($institutionLine !== '')
                         <p class="cv-edu-sub">{{ $institutionLine }}</p>
                     @endif
@@ -553,23 +575,34 @@
                     if ($credentialHref !== null && preg_match('#^https?://#i', $credentialHref) !== 1 && ! str_starts_with($credentialHref, '//')) {
                         $credentialHref = 'https://'.ltrim($credentialHref, '/');
                     }
-                    $meta = array_filter([
-                        $cert['issuer'] ?? null,
-                        $cert['date'] ?? null,
-                    ], fn ($value): bool => is_scalar($value) && trim((string) $value) !== '');
                 @endphp
-                <p class="cv-cert cv-keep">
-                    <span class="cv-cert-name">{{ $cert['name'] ?? '' }}</span>
-                    @if ($credentialHref !== null)
-                        <span class="cv-cert-meta"> | <a href="{{ $credentialHref }}">{{ \Illuminate\Support\Str::limit(preg_replace('#^https?://(www\.)?#i', '', $credential), 48) }}</a></span>
-                    @endif
-                    @if ($meta !== [])
-                        <span class="cv-cert-meta"> | {{ implode(' | ', $meta) }}</span>
-                    @endif
-                    @if ($credentialHref === null && $credential !== '')
-                        <span class="cv-cert-meta"> | {{ $credential }}</span>
-                    @endif
-                </p>
+                <div class="cv-cert cv-keep">
+                    <table class="entry-header-row">
+                        <tr>
+                            <td class="entry-left">
+                                <span class="cv-cert-name">{{ $cert['name'] ?? '' }}</span>
+                                @if (is_scalar($cert['issuer'] ?? null) && trim((string) $cert['issuer']) !== '')
+                                    <span class="cv-cert-meta"> · {{ $cert['issuer'] }}</span>
+                                @endif
+                            </td>
+                            <td class="entry-right">
+                                <span class="cv-cert-meta">
+                                    @if ($credentialHref !== null)
+                                        <a href="{{ $credentialHref }}">{{ \Illuminate\Support\Str::limit(preg_replace('#^https?://(www\.)?#i', '', $credential), 48) }}</a>
+                                    @elseif ($credential !== '')
+                                        {{ $credential }}
+                                    @endif
+                                    @if (is_scalar($cert['date'] ?? null) && trim((string) $cert['date']) !== '' && ($credentialHref !== null || $credential !== ''))
+                                        ·
+                                    @endif
+                                    @if (is_scalar($cert['date'] ?? null) && trim((string) $cert['date']) !== '')
+                                        {{ $cert['date'] }}
+                                    @endif
+                                </span>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
             @endforeach
         </section>
     @endif
@@ -579,8 +612,12 @@
 <template id="cv-page-guide-template">
     <div class="cv-page-guide" aria-hidden="true">
         <div class="cv-page-guide-labels">
-            <span class="cv-page-guide-end">Page 1 ends</span>
-            <span class="cv-page-guide-start">Page 2 starts</span>
+            <table class="entry-header-row">
+                <tr>
+                    <td class="entry-left"><span class="cv-page-guide-end">Page 1 ends</span></td>
+                    <td class="entry-right"><span class="cv-page-guide-start">Page 2 starts</span></td>
+                </tr>
+            </table>
         </div>
     </div>
 </template>
